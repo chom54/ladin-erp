@@ -6859,8 +6859,8 @@ let booted=false;
 async function after(session){if(booted||!session)return;
  const email=String(session.user.email||'').toLowerCase();let member=null,offline=false;
  try{const {data,error}=await sb.from('ladin_members').select('email,role,app_user').eq('email',email).maybeSingle().retry(false);if(error)throw error;member=data}
- catch(e){/* internet yoksa bu cihazdaki son yetki ile açılır */try{const c=JSON.parse(LSg(MK)||'null');if(c&&c.email===email){member=c;offline=true}}catch(x){}
-  if(!member){screen(`<div class="bx"><h1>Bağlantı yok</h1><p>Sisteme ulaşılamadı. İnterneti kontrol edip tekrar dene.</p><button type="button">Tekrar dene</button></div>`).querySelector('button').onclick=()=>location.reload();return}}
+ catch(e){window.__ladinErr=e;/* internet yoksa bu cihazdaki son yetki ile açılır */try{const c=JSON.parse(LSg(MK)||'null');if(c&&c.email===email){member=c;offline=true}}catch(x){}
+  if(!member){const em=String(e&&(e.message||e.code)||e||''),net=!navigator.onLine||/fetch|network|Load failed/i.test(em);screen((net?`<div class="bx"><h1>Bağlantı yok</h1><p>Sisteme ulaşılamadı. İnterneti kontrol edip tekrar dene.</p>`:`<div class="bx"><h1>Kurulum eksik</h1><p>Veritabanı hazır değil. Supabase'de SQL kurulum kodu çalıştırılmalı.</p><p style="font-size:12px;color:#8a1c12;word-break:break-word">${esc((e&&e.code?e.code+' · ':'')+em)}</p>`)+`<button type="button">Tekrar dene</button></div>`).querySelector('button').onclick=()=>location.reload();return}}
  if(!member){LSs(MK,null);const b=screen(`<div class="bx"><h1>Yetki bekleniyor</h1><p><b>${esc(email)}</b> ile giriş yaptın ama bu e-posta henüz sisteme eklenmemiş.</p><p>Yöneticiden e-postanı Ayarlar → Kullanıcılar bölümünden eklemesini iste, sonra "Tekrar dene"ye bas.</p><button type="button" data-a="r">Tekrar dene</button><button type="button" class="l" data-a="o">Başka hesapla gir</button></div>`);
   b.querySelector('[data-a=r]').onclick=()=>location.reload();b.querySelector('[data-a=o]').onclick=()=>window.__ladinLogout();return}
  booted=true;LSs(MK,JSON.stringify(member));
