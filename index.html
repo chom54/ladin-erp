@@ -6960,7 +6960,7 @@ function install(uid,owner){
 })();
 
 </script>
-<script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})||1.catch(()=>{}))</script>
 <script>
 (()=>{
 /* LADİN ERP 67 · bulut senkronu (telefon + bilgisayar ortak kayıt) */
