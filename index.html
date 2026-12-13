@@ -7238,7 +7238,7 @@ function shorten(prompt){const H='Ürün listesi (numara | ad | birimler):\n';co
   const mine=items.filter(x=>ids.has(String(x.id))||cats.has(catOf(x.id)));if(mine.length>=3)pick=mine}
  const map={};const out=pick.map((x,k)=>{map[k+1]=x.id;return (k+1)+' | '+x.n+' | '+x.u}).join('\n');
  const note=pick!==items?'\n(Bu tedarikçiden daha önce alınan ürünler. Fişteki ürün listede yoksa urun_id null yaz.)':'';
- const hint='\n(Fişteki ad kısaltılmış ya da eksik yazılmış olabilir: fişte "PROFİTEROL", listede "Profiterol topu" gibi. Listede buna uyan TEK ürün varsa onun numarasını yaz; birden fazla ürün uyuyorsa null.)';
+ const hint='\n(Dikkat: adı benzeyen ama farklı olan ürünleri eşleştirme. Ör. "Profiterol" hazır tatlıdır, "Profiterol topu" ise hammaddedir; bunlar AYNI ÜRÜN DEĞİLDİR. Fişteki ürünün listedeki ürünle birebir aynı şey olduğundan emin değilsen urun_id null yaz; müdür kendisi seçer.)';
  return {prompt:head+H.replace('numara','kısa numara')+out+note+hint,map}}
 
 function wrap(inner){return {...inner,
