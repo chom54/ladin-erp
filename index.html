@@ -6161,7 +6161,10 @@ function menu(){const nav=document.querySelector('nav.erp-menu');if(!nav)return;
 
 let tm=0;const run=()=>{clearTimeout(tm);tm=setTimeout(()=>{try{menu();tabs('cafemenu22');tabs('tk147')}catch(e){console.error(e)}},60)};
 new MutationObserver(run).observe(document.body,{childList:true,subtree:true});
-const po=openTab;openTab=function(id){if(['analysis','settings2','layout45'].includes(id)&&!can('ayarlar'))id='dashboard';const r=po.apply(this,[id,...[...arguments].slice(1)]);run();return r};
+/* Sürüm 196: eski menü düzeni (layout45) her dokunuşta menüyü eski adlara/sıraya çeviriyordu, 60 ms sonra düzeliyordu → menü titriyordu.
+   Artık menü değişir değişmez, ekran çizilmeden önce düzeltilir. */
+{const nv=document.querySelector('nav.erp-menu');const fix=()=>{try{menu()}catch(e){console.error(e)}};if(nv)new MutationObserver(fix).observe(nv,{childList:true,subtree:true,characterData:true})}
+const po=openTab;openTab=function(id){if(['analysis','settings2','layout45'].includes(id)&&!can('ayarlar'))id='dashboard';const r=po.apply(this,[id,...[...arguments].slice(1)]);try{menu()}catch(e){console.error(e)}run();return r};
 document.addEventListener('change',e=>{if(e.target.id==='who146')run()});
 run();
 })();
