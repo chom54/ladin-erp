@@ -112,6 +112,15 @@ Deno.serve(async (req) => {
         note: [o.orderNote, o.waiterName ? "Kullanıcı: " + o.waiterName : "", cust ? "Müşteri: " + cust : "", o.tableName ? "Masa: " + o.tableName : ""]
           .map((x) => String(x || "").trim()).filter(Boolean).join(" · "),
         pays,
+        // adisyondaki ürünler giriliş sırasıyla (laktozsuz süt gibi eklerin hangi içeceğe ait olduğunu bulmak için)
+        items: (o.products || [])
+          .filter((p: Any) => !p.cancelReason && !p.parentId)
+          .map((p: Any, i: number) => ({ p, i, t: toMs(p.insertDate) }))
+          .sort((a: Any, b: Any) => (isFinite(a.t) && isFinite(b.t) && a.t !== b.t ? a.t - b.t : a.i - b.i))
+          .flatMap(({ p }: Any) => [
+            { n: String(p.productName || "").trim(), q: n(p.quantity) || 1 },
+            ...(p.features || []).map((f: Any) => ({ n: String(f.featureName || f.featureProductName || "").trim(), q: n(p.quantity) || 1 })),
+          ]),
       };
     });
     const prod = new Map<string, Any>();

@@ -7437,7 +7437,7 @@ function files(j,l,d){const dd=d.split('-').reverse().join('_'),rest=locs[l];
  const dt=new DataTransfer();dt.items.add(new File([csv(ham)],'adisyo_ham_'+dd+'.csv',{type:'text/csv'}));if((j.products||[]).length)dt.items.add(new File([csv(pr)],'adisyo_urun_'+dd+'.csv',{type:'text/csv'}));return dt.files}
 let busy=false;const tried=new Set();
 async function run(auto){if(busy)return;const l=+E('gsl154')?.value,d=E('gsd154')?.value;if(!(l>=0)||!d)return;busy=true;tried.add(l+'|'+d);const b=E('gsp198');if(b){b.disabled=true;b.textContent='Adisyo\'dan çekiliyor…'}
- try{toast('Adisyo\'dan '+d.split('-').reverse().join('.')+' satışları çekiliyor…');const j=await pull(l,d);
+ try{toast('Adisyo\'dan '+d.split('-').reverse().join('.')+' satışları çekiliyor…');const j=await pull(l,d);window.__pairs199??={};window.__pairs199[l+'|'+d]=(j.orders||[]).map(o=>o.items||[]);
   if(!db.adapi198.ok){db.adapi198.ok=true;db.adapi198.since=new Date().toISOString();save()}
   if(!(j.orders||[]).length){toast('Adisyo\'da bu gün için kapanmış adisyon yok.',true);return}
   if(typeof window.adImport157!=='function')throw fail('app','Gün sonu yükleme bulunamadı.');
@@ -7511,8 +7511,25 @@ document.addEventListener('click',e=>{const sv=e.target.closest?.('.sv');if(!sv)
  if(!p||!(qv>0)){delete db.swap199[n];return}db.swap199[n]={p:p.id,q:qv*f,inputQ:qv,inputU:d.querySelector('.u').selectedOptions[0]?.text||''}},true);
 /* Adisyo kaydı: yerine geçen ürün satıldıysa, normalde düşen malzeme o miktar kadar geri eklenir (aynı aktarım notuyla; yeniden yüklemede birlikte silinir) */
 for(const im of db.adisyo33?.imports||[])im.sw199??=1; /* eski kayıtlara dokunma */
+const nrm=x=>low(x).replace(/ç/g,'c').replace(/ğ/g,'g').replace(/[ıi̇]/g,'i').replace(/ö/g,'o').replace(/ş/g,'s').replace(/ü/g,'u').replace(/[âà]/g,'a').replace(/[^a-z0-9]+/g,' ').trim();
+const toMenu=name=>{const k=nrm(name),m=db.ad88map?.[k];if(m&&m!=='__skip')return m;return (db.menuProducts23||[]).find(x=>nrm(x)===k)||null};
+const milkQ=(menu,p)=>menu?db.recipes.filter(r=>low(r.n)===low(menu)&&String(r.p)===String(p)&&r.q>0).reduce((t,r)=>t+r.q,0):0;
+/* Sürüm 201: yerine geçen ürünün gerçek miktarı = eklendiği içeceğin reçetesindeki süt.
+   Adisyo'dan çekildiyse adisyonun içinden hemen önce girilen sütlü içecek bulunur; Excel'de o günün sütlü içecek ortalaması kullanılır. */
+function swapMoves(im){const out={};const rows=im.rows||[];
+ for(const [sn,s] of Object.entries(db.swap199)){const sold=rows.filter(r=>r.internal===sn).reduce((t,r)=>t+(+r.qty||0),0);if(!(sold>0))continue;
+  let tq=0,tn=0;for(const r of rows){if(r.internal===sn)continue;const mq=milkQ(r.internal,s.p);if(mq>0){tq+=mq*r.qty;tn+=r.qty}}
+  const avg=tn?tq/tn:s.q;let X=0,used=0;
+  for(const items of window.__pairs199?.[im.l+'|'+im.date]||[]){const seq=[];for(const it of items){const m=toMenu(it.n);for(let i=0;i<Math.max(1,Math.round(it.q||1));i++)seq.push(m)}const taken=new Set();
+   seq.forEach((m,i)=>{if(m!==sn)return;let j=-1;for(let k=i-1;k>=0&&j<0;k--)if(!taken.has(k)&&seq[k]&&seq[k]!==sn&&milkQ(seq[k],s.p)>0)j=k;for(let k=i+1;k<seq.length&&j<0;k++)if(!taken.has(k)&&seq[k]&&seq[k]!==sn&&milkQ(seq[k],s.p)>0)j=k;
+    if(j>=0){taken.add(j);X+=milkQ(seq[j],s.p)}else X+=avg;used++})}
+  X+=Math.max(0,sold-used)*avg;if(!(X>0))continue;
+  /* normal süt geri eklenir; ürünün kendi reçetesi (laktozsuz) "s.q" için yazıldığından gerçek miktara göre düzeltilir */
+  out[s.p]=(out[s.p]||0)+X;const f=s.q>0?X/(s.q*sold):1;
+  for(const r of db.recipes)if(low(r.n)===low(sn)&&r.q>0){const d=r.q*sold*(1-f);if(Math.abs(d)>1e-9)out[r.p]=(out[r.p]||0)+d}}
+ return out}
 function apply(){const I=db.adisyo33?.imports;if(!I||!Object.keys(db.swap199).length){for(const im of I||[])im.sw199??=1;return}
- for(const im of I){if(im.sw199)continue;im.sw199=1;const add={};for(const r of im.rows||[]){const s=db.swap199[r.internal];if(!s||!(r.qty>0))continue;add[s.p]=(add[s.p]||0)+s.q*r.qty}
+ for(const im of I){if(im.sw199)continue;im.sw199=1;const add=swapMoves(im);
   for(const [p,q] of Object.entries(add)){let c=0;try{c=valuation(im.l,+p).c||0}catch(e){}db.moves.push({l:im.l,p:+p,q,k:'Adisyo reçeteli tüketim',date:new Date(im.date+'T12:00:00').toISOString(),note:'Adisyo aktarımı: '+im.id,cost:c,sw199:1})}}}
 {const ps=save;save=function(){try{apply()}catch(e){console.error(e)}return ps.apply(this,arguments)}}
 
