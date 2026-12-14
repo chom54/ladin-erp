@@ -1576,7 +1576,7 @@ if(cs){db.counts??=[];
  function openList(l,pre,base){const tb=E('cr83');tb.replaceChildren();E('cbox83').hidden=false;E('cm83').textContent='';E('cq83').value='';
   const vis=p=>isProduction(l)?!hideAtCafe84(l,p):((window.useOk88?useOk88(p,l):true)&&p.cat!=='Yeşil kahve');
   const ps=db.products.filter(p=>!p.archived&&p.type!=='Demirbaş'&&vis(p)).sort((a,b)=>String(a.cat).localeCompare(String(b.cat),'tr')||String(a.n).localeCompare(String(b.n),'tr'));
-  snap={l,rows:[]};let cat=null;const RU=new Set(db.recipes.map(r=>String(r.p))),MU=new Set(db.moves.filter(m=>m.l===l).map(m=>String(m.p)));
+  snap={l,rows:[]};let cat=null;/* Sürüm 206: sadece bu şubede açık olan menü ürünlerinin reçetelerindeki hammaddeler */const RU=new Set(db.recipes.filter(r=>db.menuBranch31?.[l]?.[r.n]?.active!==false).map(r=>String(r.p))),MU=new Set(db.moves.filter(m=>m.l===l).map(m=>String(m.p)));
   for(const p of ps){if(p.cat!==cat){cat=p.cat;const r=tb.insertRow();r.className='cat';const c=r.insertCell();c.colSpan=4;c.textContent=cat||'Diğer'}
    const exp=base?base(p):stock(l,p.id),tr=tb.insertRow();tr.dataset.p=p.id;tr.dataset.s=low(p.n+' '+p.cat);tr.dataset.u=RU.has(String(p.id))||MU.has(String(p.id))||Math.abs(exp)>1e-9||(/ambalaj|temizlik|sarf/i.test(p.cat||'')&&!(window.isProduction&&isProduction(l)))?'1':'0';/* kafede bardak, peçete, temizlik malzemesi her sayımda listede */
    tr.innerHTML='<td>'+esc(p.n)+'</td><td class="n">'+esc(qu(exp,p.unit))+(p.tradeUnit&&p.tradeUnit!==p.unit&&p.factor>0?'<br><small class="hint">≈ '+esc(qu(exp/p.factor,p.tradeUnit))+'</small>':'')+'</td><td><div class="cu133"><input type="number" min="0" step="any" inputmode="decimal" placeholder="—"><select>'+(window.unitOpts101?unitOpts101(p):'<option value="u" data-f="1">'+esc(p.unit)+'</option>')+'</select></div></td><td class="n d"></td>';
@@ -7808,6 +7808,20 @@ db.menuBranch31??={};const B=db.menuBranch31[L]??={};const off=[];
 for(const n of db.menuProducts23||[]){if(KEEP.includes(nrm(n)))continue;if((db.menuCats22?.[n]||'')==='Ekstralar'||/^ekstra |^ikram |dilim limon|sıkma limon/.test(low(n)))continue;
  if(B[n]?.active===false)continue;B[n]={...(B[n]||{}),active:false};off.push(n)}
 db.seed205={at:new Date().toISOString(),off};try{save()}catch(e){}
+})();
+
+</script>
+<script type="text/x-ladin67">
+(()=>{
+/* ===== Sürüm 206 · Uzun Çarşı basılı menüsüne göre (14.12.2026) açılan ürünler ve fiyatları — bir kez ===== */
+if(db.seed206)return;
+const L=locs.findIndex(n=>/uzun\s*çarşı/i.test(n));if(L<0)return;
+const low=s=>String(s||'').toLocaleLowerCase('tr').trim();
+const nrm=x=>low(x).replace(/ç/g,'c').replace(/ğ/g,'g').replace(/[ıi̇]/g,'i').replace(/ö/g,'o').replace(/ş/g,'s').replace(/ü/g,'u').replace(/[^a-z0-9]+/g,' ').trim();
+const ON=[['Spanish Latte',195],['Tiramisu Latte',195],['Lotus Latte',195],['Ice Spanish Latte',200],['Ice Tiramisu Latte',200],['Ice Lotus Latte',200],['Cold Brew',200],['Blueberry Frozen',200],['Ekstra Belçika Çikolatası',60]];
+db.menuBranch31??={};const B=db.menuBranch31[L]??={};const on=[];
+for(const [n,price] of ON){const name=(db.menuProducts23||[]).find(x=>nrm(x)===nrm(n));if(!name)continue;B[name]={...(B[name]||{}),price,active:true};on.push(name)}
+db.seed206={at:new Date().toISOString(),on};try{save()}catch(e){}
 })();
 
 </script>
