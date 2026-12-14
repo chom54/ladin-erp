@@ -8295,6 +8295,7 @@ function bday(dv,hv){let y,mo,da,hh=null;if(typeof dv==='number'){const ms=Math.
  const t=new Date(Date.UTC(y,mo-1,da));if(hh!=null&&hh<7)t.setUTCDate(t.getUTCDate()-1);return t.toISOString().slice(0,10)}
 const cell=v=>{const s=String(v??'');return /[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
 async function splitHam(fs){const out=[],info=[],rests=new Set();for(const f of fs){let rows;try{rows=await xrows(f)}catch(e){out.push(f);continue}
+ {const hr=rows.findIndex(r=>(r||[]).some(c=>['restaurantadi','subeadi','branchname','restoranadi'].includes(hn(c))));if(hr>=0){const H=rows[hr].map(hn),ib=H.findIndex(c=>['restaurantadi','subeadi','branchname','restoranadi'].includes(c));for(const r of rows.slice(hr+1,hr+30)){const v=String(r?.[ib]??'').trim();if(v&&v!=='NULL'){rests.add(v);break}}}}
  {const ci=rows.findIndex(r=>{const h=(r||[]).map(hn);return h.includes('urunadi')&&h.includes('siparistarihi')&&h.includes('urunmiktari')});
   if(ci>=0){const H=rows[ci].map(hn),I=k=>H.indexOf(k),iN=I('urunadi'),iQ=I('urunmiktari'),iT=I('uruntutari'),iC=I('urunkategorisi'),iD=I('siparistarihi'),iH=I('siparissaati'),iB=I('subeadi'),iS=I('siparisdurumu');
    const nmv=v=>{if(typeof v==='number')return v;let t=String(v??'').trim();if(!t||t==='NULL')return 0;if(/,\d+$/.test(t))t=t.replace(/\./g,'').replace(',','.');return +t||0};
@@ -8385,6 +8386,21 @@ if(!db.recipes.some(r=>r.n===m&&String(r.p)===String(p.id)))db.recipes.push({n:m
 db.menuBranch31??={};locs.forEach((n,i)=>{if(/üretim|depo|ada ars|yusuf/i.test(n))return;const o=db.menuBranch31[i]??={};if(!o[m])o[m]={price:0,active:true}});
 db.ad88map??={};db.ad88map['1 top dondurma']=m;
 db.seed235=1;try{save()}catch(e){}
+})();
+</script>
+
+<script type="text/x-ladin67">
+(()=>{
+/* ===== Sürüm 236 · Adisyo "Ladin Ess" = menüdeki "Ladin S"; "Rulo Pasta" menüye (Tatlılar, satıştan kalktığı için pasif) ve hazır tatlı stok ürünü — bir kez ===== */
+if(db.seed236)return;
+const low=s=>String(s||'').toLocaleLowerCase('tr').trim();
+db.ad88map??={};const ls=(db.menuProducts23||[]).find(n=>low(n)==='ladin s');if(ls){db.ad88map['ladin ess']=ls;db.ad88map['ladin es']=ls}
+const M='Rulo Pasta';let m=(db.menuProducts23||[]).find(n=>low(n)===low(M));if(!m){db.menuProducts23.push(M);m=M}db.menuCats22??={};if(!db.menuCats22[m])db.menuCats22[m]='Tatlılar';
+let p=db.products.find(x=>low(x.n)==='rulo pasta');
+if(!p){const id=Date.now()+Math.floor(Math.random()*1000)+7;p={id,n:'Rulo pasta',cat:'Tatlı ve yiyecek',type:'Hazır ticari mal',unit:'adet',min:0,barcode:'',tradeUnit:'',factor:1,use88:'Kafe',code:'LD-'+id};db.products.push(p)}
+if(!db.recipes.some(r=>r.n===m))db.recipes.push({n:m,p:p.id,q:1,inputQ:1,inputU:'adet'});
+db.menuBranch31??={};locs.forEach((n,i)=>{if(/üretim|depo|ada ars|yusuf/i.test(n))return;const o=db.menuBranch31[i]??={};if(!o[m])o[m]={price:null,active:false}});
+db.seed236=1;try{save()}catch(e){}
 })();
 </script>
 
