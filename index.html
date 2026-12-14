@@ -2522,6 +2522,31 @@ function verim(a,b){const ls=f.l==='all'?cafes().map(([i])=>i):[+f.l];const P=pa
  <div class="sm" style="margin-top:6px"><div><small>Personel saati başına ciro</small><b>${avg?tl(avg):'—'}</b><small class="hint">bu dönem ortalaması</small></div>${cost?`<div><small>Personel gideri / ciro (${m.slice(5)}. ay)</small><b class="${ratio!=null&&ratio>35?'red':''}">${ratio!=null?'%'+Math.round(ratio):'—'}</b><small class="hint">${tl(cost)} gider · ay sonu ciro tahmini ${tl(fc)}</small></div>`:''}</div>
  ${days.length?`<div class="tw"><table><thead><tr><th>Gün</th><th>Kişi</th><th>Saat</th><th>Ciro</th><th>Saat başı</th></tr></thead><tbody>${days.map(row).join('')}</tbody></table></div>`:''}
  <p class="hint">Saat başı ciro ortalamanın çok altındaysa (kırmızı) o gün personel fazla, çok üstündeyse (yeşil) az olabilir. Personel gideri ciroya oranla %30–35'i geçerse kırmızı görünür. Saatler vardiya çizelgesinden gelir.</p></details>`}
+/* Sürüm 215: kâr kaçağı, şubeler arası ürün karşılaştırması, stok kaç gün yeter */
+const isoM=d=>{if(!d)return '';const t=String(d);if(/^\d{4}-\d{2}-\d{2}/.test(t))return new Date(t).toLocaleDateString('sv-SE');const m=t.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''};
+function leak(a,b){const ls=f.l==='all'?cafes().map(([i])=>i):[+f.l];let ik=0,ind=0,fire=0,cnt=0,kasa=0;
+ for(const l of ls)for(let d=a;d<=b;d=addD(d,1)){const p=db.adpay88?.[l+'|'+d];if(!p)continue;ik+=nm(p.ikT);ind+=nm(p.inT);const e=entered(l,d);if(e){const dif=e.cash+e.pos+e.other-(nm(p.cash)+nm(p.card)+nm(p.other));if(dif<0)kasa+=-dif}}
+ for(const m of db.moves){if(!ls.includes(m.l))continue;const d=isoM(m.date);if(!d||d<a||d>b)continue;const v=Math.abs(nm(m.q))*nm(m.cost);if(m.k==='Fire')fire+=v;else if(m.k==='Sayım farkı'&&m.q<0)cnt+=v}
+ return {ik,ind,fire,cnt,kasa,t:ik+ind+fire+cnt+kasa}}
+function leakH(r,C,Pv){const L=leak(r.a,r.b),LP=leak(r.pa,r.pb);if(!L.t&&!LP.t)return '';const base=C.cost>0?C.kar:null;
+ const it=(k,v,h)=>v?`<tr><td>${k}<br><small class="hint">${h}</small></td><td>${tl(v)}</td></tr>`:'';
+ return `<details class="pd92" open><summary><b>🕳 Kâr kaçağı</b><span>${tl(L.t)}${base>0?' · brüt kârın %'+Math.round(L.t/base*100)+'\'i':''}</span></summary>
+ <div class="sm" style="margin-top:6px"><div><small>Toplam kaçak</small><b class="${L.t>LP.t?'red':''}">${tl(L.t)}</b>${pctH(L.t,LP.t).replace('class="ok"','class="tmp"').replace('class="red"','class="ok"').replace('class="tmp"','class="red"')}${LP.t?`<small class="hint">önce: ${tl(LP.t)}</small>`:''}</div></div>
+ <div class="tw"><table><tbody>${it('🎁 İkram',L.ik,'Adisyo\'da ikram kapatılanlar')}${it('🏷 İndirim',L.ind,'müşteri, personel ve patron indirimleri')}${it('🗑 Fire / zayi',L.fire,'girilen fire kayıtları, maliyetle')}${it('📦 Sayım eksiği',L.cnt,'sayımda reçeteye göre olması gerekenden az çıkan, maliyetle')}${it('💵 Kasa eksiği',L.kasa,'sayılan kasa Adisyo\'dan az olan günler')}</tbody></table></div>
+ <p class="hint">Bu tutarlar kârdan çıkan paradır. En büyük kalemden başla: ikram yüksekse kimin yaptığına İkram sekmesinden, sayım eksiği yüksekse sayım raporundan bak.</p></details>`}
+function branchesH(r){if(f.l!=='all')return '';const L=cafes().map(([i])=>i);const per={},tot={};
+ for(const x of (db.adisyo33.imports||[]).filter(x=>x.date>=r.a&&x.date<=r.b&&L.includes(x.l)))for(const row of x.rows||[]){const n=row.internal;if(!n||n==='__skip')continue;const o=per[n]??={};o[x.l]=(o[x.l]||0)+nm(row.qty);tot[n]=(tot[n]||0)+nm(row.qty)}
+ const N=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]).slice(0,15);if(!N.length)return '';
+ const c=(n,l)=>{const q=per[n]?.[l]||0,pr=db.menuBranch31?.[l]?.[n],off=pr?.active===false;return off?'<small class="hint">menüde yok</small>':`${qf(q)}${pr?.price?`<br><small class="hint">${tl(+pr.price)}</small>`:''}`};
+ return `<details class="pd92"><summary><b>🏪 Şubeler arası ürünler</b><span>ilk 15 ürün · adet ve fiyat</span></summary><div class="tw"><table><thead><tr><th>Ürün</th>${L.map(l=>`<th>${esc(short(locs[l]).replace(/^LADİN /,''))}</th>`).join('')}</tr></thead><tbody>${N.map(n=>`<tr><td>${esc(n)}</td>${L.map(l=>`<td>${c(n,l)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="hint">Aynı ürün bir şubede çok daha az satıyorsa fiyatı, sunumu ya da önerilmesi farklı olabilir.</p></details>`}
+function daysH(){if(f.l==='all')return `<details class="pd92"><summary><b>⏳ Stok kaç gün yeter</b><span>şube seç</span></summary><p class="hint" style="padding:6px 2px">Görmek için yukarıdan bir şube seç.</p></details>`;
+ const l=+f.l,t=isoD(new Date()),a=addD(t,-13),use={};let firstD=t;
+ for(const m of db.moves){if(m.l!==l||!/reçeteli tüketim/i.test(m.k||''))continue;const d=isoM(m.date);if(!d||d<a||d>t)continue;use[m.p]=(use[m.p]||0)-nm(m.q);if(d<firstD)firstD=d}
+ const span=Math.max(1,Math.round((new Date(t)-new Date(firstD))/864e5)+1),L=[];
+ for(const [p,u] of Object.entries(use)){if(!(u>0))continue;const pr=db.products.find(x=>String(x.id)===String(p));if(!pr)continue;const st=stock(l,pr.id),per=u/span,dd=per>0?st/per:Infinity;L.push({n:pr.n,u:pr.unit||'',st,per,dd})}
+ L.sort((x,y)=>x.dd-y.dd);if(!L.length)return '';const S=L.slice(0,15);
+ const q2=v=>Number((+v||0).toFixed(v<10?2:0)).toLocaleString('tr-TR');
+ return `<details class="pd92"><summary><b>⏳ Stok kaç gün yeter</b><span>son ${span} günün satış hızına göre</span></summary><div class="tw"><table><thead><tr><th>Hammadde</th><th>Stok</th><th>Günde</th><th>Yeter</th></tr></thead><tbody>${S.map(x=>`<tr><td>${esc(x.n)}</td><td>${q2(x.st)} ${esc(x.u)}</td><td>${q2(x.per)} ${esc(x.u)}</td><td class="${x.dd<=3?'red':x.dd<=7?'':'ok'}">${x.st<=0?'<b class="red">bitti</b>':isFinite(x.dd)?Math.floor(x.dd)+' gün':'—'}</td></tr>`).join('')}</tbody></table></div><p class="hint">3 gün ve altı kırmızı. Stok rakamı mal kabul ve sayım girildikçe doğrulaşır.</p></details>`}
 /* Sürüm 212: kâr, ciro ve menü analizi (KDV %10 varsayılır; maliyeti eksik ürünler kâr listelerine girmez) */
 function prof(list){if(!list.length)return '';const P=list.map(o=>({...o,net:o.t/1.10,k:o.t/1.10-o.c,ok:o.c>0})),K=P.filter(o=>o.ok&&o.q>0);
  const mg=o=>o.net>0?o.k/o.net*100:0,pc=v=>'%'+Math.round(v).toLocaleString('tr-TR'),miss=P.filter(o=>!o.ok).length;
@@ -2559,7 +2584,7 @@ function dCmp(){const R=cmpRanges(),r=R[cp],C=stats(r.a,r.b),Pv=stats(r.pa,r.pb)
  ${!C.days&&!Pv.days?'<p class="hint">Bu dönem için yüklenmiş Adisyo raporu yok.</p>':`
  <div class="sm">${card('Ciro (KDV dahil)',C.ciro,Pv.ciro)}${noCost?'<div><small>Hammadde maliyeti</small><b>—</b><small class="hint">reçete ya da alış fiyatı eksik</small></div>':card('Hammadde maliyeti',C.cost,Pv.cost)+card('Brüt kâr (KDV hariç)',C.kar,Pv.kar)}${card('Satılan ürün',C.qty,Pv.qty,false)}${C.orders||Pv.orders?card('Adisyon',C.orders,Pv.orders,false):''}${C.orders?`<div><small>Ortalama adisyon</small><b>${tl(C.ciro/C.orders)}</b>${Pv.orders?pctH(C.ciro/C.orders,Pv.ciro/Pv.orders):''}</div>`:''}</div>
  ${F?`<div class="card"><b>${esc(r.full[0])}</b><span>Ciro ${tl(F.ciro)}${F.cost>0?` · Maliyet ${tl(F.cost)} · Brüt kâr ${tl(F.kar)}`:''} · ${Number(F.qty).toLocaleString('tr-TR')} ürün</span></div>`:''}
- ${forecast()}${trend(C,Pv)}${zam()}${verim(r.a,r.b)}
+ ${forecast()}${leakH(r,C,Pv)}${trend(C,Pv)}${zam()}${verim(r.a,r.b)}${branchesH(r)}${daysH()}
  <details class="pd92" open><summary><b>🔝 En çok satanlar</b><span>adet · ciro</span></summary><div class="bc92">${top.length?rows(top,top[0].q):'<p class="hint">Satış yok.</p>'}</div></details>
  <details class="pd92" open><summary><b>🔻 En az satanlar</b><span>satılanlar içinde</span></summary><div class="bc92">${lw.length?rows(lw,top[0]?.q||1):'<p class="hint">Satış yok.</p>'}</div></details>
  <details class="pd92"><summary><b>⛔ Hiç satılmayanlar</b><span>${zero.length} ürün · menüde açık</span></summary><p class="hint" style="padding:6px 2px">${zero.length?zero.map(esc).join(', '):'Menüdeki her ürün en az bir kez satılmış.'}</p></details>
