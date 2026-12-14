@@ -7668,12 +7668,30 @@ const dayH=r=>{if(!r)return 0;if(r.actual!==''&&r.actual!=null&&isFinite(+r.actu
 const thisM=()=>iso(new Date()).slice(0,7);
 const isPT=p=>!!(p&&p.pt202&&p.pt202.rate>0);
 /* çizelgeden saat: gerçek saat girildiyse o, yoksa giriş–çıkış eksi mola */
-function hoursIn(p,from,to){let h=0;const pre=p.l+'|';for(const [k,rec] of Object.entries(db.weekly42||{})){if(!k.startsWith(pre))continue;const m=k.slice(pre.length);const days=rec?.[p.id];if(!days)continue;
- for(let i=0;i<7;i++){const d=add(m,i);if(d>=from&&d<=to)h+=dayH(days[i])}}return h}
+/* Sürüm 210: haftalık düzeltme (müdür/sahip): db.ptAdj210[şube|pazartesi|personel] = o haftanın gerçek saati.
+   Düzeltme varsa hafta onunla sayılır; ay sınırındaki haftada saat, çizelgedeki günlere oranla bölünür. */
+db.ptAdj210??={};
+const planWeek=(p,m)=>{const days=db.weekly42?.[p.l+'|'+m]?.[p.id]||{};return [0,1,2,3,4,5,6].map(i=>dayH(days[i]))};
+const adjOf=(p,m)=>{const v=db.ptAdj210?.[p.l+'|'+m+'|'+p.id];return v==null||v===''?null:+v};
+const weekH=(p,m)=>{const a=adjOf(p,m);return a!=null?a:planWeek(p,m).reduce((s,x)=>s+x,0)};
+function hoursIn(p,from,to){let h=0;const pre=p.l+'|',W=new Set();
+ for(const [k,rec] of Object.entries(db.weekly42||{}))if(k.startsWith(pre)&&rec?.[p.id])W.add(k.slice(pre.length));
+ for(const k of Object.keys(db.ptAdj210||{})){const [l,m,id]=k.split('|');if(l===String(p.l)&&id===String(p.id))W.add(m)}
+ for(const m of W){const pl=planWeek(p,m),tot=pl.reduce((s,x)=>s+x,0),a=adjOf(p,m);
+  for(let i=0;i<7;i++){const d=add(m,i);if(d<from||d>to)continue;h+=a!=null?(tot>0?a*pl[i]/tot:a/7):pl[i]}}return h}
+const weeksOf=m=>{const out=[];let w=mon(m+'-01');const e=monthEnd(m);while(w<=e){out.push(w);w=add(w,7)}return out};
+const dm=d=>{const x=new Date(d+'T12:00:00');return x.getDate()+' '+['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'][x.getMonth()]};
+const hIn=v=>{const t=String(v??'').trim();if(!t)return null;const m=t.match(/^(\d+)\s*(?:sa|s|:)\s*(\d+)?\s*(?:dk)?$/i);if(m)return +m[1]+(+(m[2]||0))/60;const n=Number(t.replace(',','.'));return isFinite(n)&&n>=0?n:NaN};
+function setAdj(p,m,raw){const v=hIn(raw);const k=p.l+'|'+m+'|'+p.id;if(v===null)delete db.ptAdj210[k];else if(isNaN(v))return false;else db.ptAdj210[k]=Math.round(v*100)/100;save();return true}
+function adjRow(p,m,month){const pl=planWeek(p,m).reduce((s,x)=>s+x,0),a=adjOf(p,m),e=add(m,6),part=month&&(m.slice(0,7)!==month||e.slice(0,7)!==month);
+ return `<div class="ln" style="align-items:center"><span>${dm(m)} – ${dm(e)}${part?' <small style="display:inline">(ay sınırı)</small>':''}<small>Çizelge: ${hf(pl)}${a!=null?' · <b style="color:#7a4b00">düzeltildi</b>':''}</small></span>
+ <span style="display:flex;align-items:center;gap:6px"><input data-adj="${p.id}|${m}" value="${a!=null?String(a).replace('.',','):''}" placeholder="${String(Math.round(pl*100)/100).replace('.',',')}" inputmode="decimal" style="width:86px;min-height:34px;padding:4px 8px" title="Saat (ör. 19,5 ya da 19 sa 30 dk). Boş bırakırsan çizelge kullanılır."><small style="display:inline">sa</small></span></div>`}
+function bindAdj(box,after){for(const i of box.querySelectorAll('input[data-adj]'))i.onchange=()=>{const [id,m]=i.dataset.adj.split('|');const p=db.staff.find(x=>String(x.id)===id);if(!p)return;if(!setAdj(p,m,i.value)){i.style.borderColor='#b3261e';return}after()}}
 const monthEnd=m=>m+'-'+String(new Date(+m.slice(0,4),+m.slice(5),0).getDate()).padStart(2,'0');
 const monthH=(p,m)=>hoursIn(p,m+'-01',monthEnd(m));
 /* part-time maaşı: ay içindeki saatler × saatlik ücret → Maaş / avans ekranına ve aylık giderlere kendiliğinden */
 function sync(){db.pay48??={};for(const p of db.staff||[]){if(!isPT(p))continue;const ms=new Set([thisM()]);for(const [k,rec] of Object.entries(db.weekly42||{}))if(k.startsWith(p.l+'|')&&rec?.[p.id]){const m=k.split('|')[1];ms.add(m.slice(0,7));ms.add(add(m,6).slice(0,7))}
+ for(const k of Object.keys(db.ptAdj210||{})){const [l,m,id]=k.split('|');if(l===String(p.l)&&id===String(p.id)){ms.add(m.slice(0,7));ms.add(add(m,6).slice(0,7))}}
  for(const m of ms){const h=monthH(p,m);const key=p.l+'|'+m+'|'+p.id;const sal=Math.round(h*p.pt202.rate*100)/100;const r=db.pay48[key];if(!r&&!(h>0))continue;
   if(!r)db.pay48[key]={salary:sal,advance:0,bonus:0,deduct:0,pt202:h};else if(r.salary!==sal||r.pt202!==h){r.salary=sal;r.pt202=h}}}}
 {const ps=save;save=function(){try{sync()}catch(e){console.error(e)}return ps.apply(this,arguments)}}
@@ -7722,7 +7740,8 @@ function summary(){const sec=E('staff');if(!sec||sec.hidden)return;let box=E('ms
  <div class="g"><div style="border-color:#214b35"><small>Toplam personel gideri</small><b class="big" id="mst202">${tl(ft+ptT+extra+oth)}</b></div></div>
  <small>${one?'Sigorta, yemek ve yol bu şubenin bu ayki toplamıdır; yazınca aylık giderlere de işlenir.':'Sigorta, yemek ve yolu girmek için yukarıdan şube seç.'}</small>
  <small>${L.length} personel · ${sgk} sigortalı · ${nsgk} sigortasız. Part-time tutarı vardiya çizelgesindeki saatlerden hesaplanır.</small>
- ${lines.length?lines.map(([p,h,v])=>`<div class="ln"><span>${esc(p.values[0])}</span><span>${hf(h)} × ${tl(p.pt202.rate)} = <b>${tl(v)}</b></span></div>`).join(''):''}`;
+ ${lines.length?'<b style="margin-top:6px">⏱ Part-time saatleri (hafta hafta)</b>'+lines.map(([p,h,v])=>`<details class="pt210"><summary class="ln" style="cursor:pointer"><span><b>${esc(p.values[0])}</b> <small style="display:inline">${esc(String(locs[p.l]||'').replace(/^.*· /,''))}</small></span><span>${hf(h)} × ${tl(p.pt202.rate)} = <b>${tl(v)}</b></span></summary>${weeksOf(sm).map(w=>adjRow(p,w,sm)).join('')}</details>`).join('')+'<small>Haftaya dokun, saatleri gör. Farklıysa doğru saati yaz; boş bırakırsan vardiya çizelgesi geçerli olur.</small>':''}`;
+ bindAdj(box,()=>{try{sync()}catch(e){}const op=[...box.querySelectorAll('details.pt210')].map(d=>d.open);summary();[...E('ms202').querySelectorAll('details.pt210')].forEach((d,i)=>d.open=!!op[i])});
  const s2=E('msl202');if(s2){s2.value=String(sl);s2.onchange=()=>{sl=s2.value==='all'?'all':+s2.value;summary()}}
  E('msm202').onchange=e=>{sm=e.target.value||thisM();try{sync()}catch(x){}summary()};
  for(const i of box.querySelectorAll('input[data-k]'))i.oninput=()=>{const v=i.value.trim()===''?'':Math.max(0,n0(i.value));db.staffCosts52??={};const c=db.staffCosts52[sl+'|'+sm]??={};if(v==='')delete c[i.dataset.k];else c[i.dataset.k]=v;save();
@@ -7732,10 +7751,11 @@ function summary(){const sec=E('staff');if(!sec||sec.hidden)return;let box=E('ms
 
 /* ---- vardiya: bu haftanın part-time hakedişi ---- */
 function week(){const sec=E('shifts');if(!sec||sec.hidden)return;const d=E('w42date')?.value,l=E('w42loc')?.value;if(!d||l==null)return;const m=mon(d);
- const L=(db.staff||[]).filter(p=>String(p.l)===String(l)&&isPT(p)&&db.weekly42?.[l+'|'+m]?.[p.id]);let box=E('wk202');
+ const L=(db.staff||[]).filter(p=>String(p.l)===String(l)&&isPT(p)&&(db.weekly42?.[l+'|'+m]?.[p.id]||adjOf(p,m)!=null));let box=E('wk202');
  if(!L.length){box?.remove();return}if(!box){box=document.createElement('div');box.id='wk202';E('w42table')?.closest('.scroll')?E('w42table').closest('.scroll').after(box):E('weeklyShift')?.prepend(box)}
- let t=0;const rows=L.map(p=>{const h=hoursIn(p,m,add(m,6)),v=h*p.pt202.rate;t+=v;return `<div class="ln"><span>${esc(p.values[0])}${p.sgk198===false?' <small style="display:inline">(sigortasız)</small>':''}</span><span>${hf(h)} × ${tl(p.pt202.rate)} = <b>${tl(v)}</b></span></div>`});
- box.innerHTML=`<b>⏱ Part-time bu hafta</b>${rows.join('')}<div class="ln"><b>Toplam</b><b>${tl(t)}</b></div><small>Ay sonunda Maaş / avans ekranına ve aylık giderlere kendiliğinden işlenir.</small>`}
+ let t=0;const rows=L.map(p=>{const h=weekH(p,m),v=h*p.pt202.rate;t+=v;return `<div class="ln"><span><b>${esc(p.values[0])}</b>${p.sgk198===false?' <small style="display:inline">(sigortasız)</small>':''}</span><span>${hf(h)} × ${tl(p.pt202.rate)} = <b>${tl(v)}</b></span></div>`+adjRow(p,m)});
+ box.innerHTML=`<b>⏱ Part-time bu hafta</b>${rows.join('')}<div class="ln"><b>Toplam</b><b>${tl(t)}</b></div><small>Saat çizelgeden gelir. Gerçekte farklı çalıştıysa kutuya doğru saati yaz (ör. 19,5 ya da 19 sa 30 dk); boş bırakırsan çizelge geçerli olur. Maaşa ve aylık giderlere kendiliğinden işlenir.</small>`;
+ bindAdj(box,()=>{try{sync()}catch(e){}week()})}
 let wt=0;new MutationObserver(()=>{clearTimeout(wt);wt=setTimeout(()=>{try{week()}catch(e){}},150)}).observe(E('weeklyShift')||document.body,{childList:true,subtree:true});
 for(const id of ['w42date','w42loc'])E(id)?.addEventListener('change',()=>setTimeout(week,50));
 
