@@ -2485,9 +2485,32 @@ function cmpRanges(){const t=isoD(new Date()),dd=+t.slice(8),m1=t.slice(0,8)+'01
   m:{t:'Bu ay',a:m1,b:t,pa:pm1,pb:pmTo,pt:'geçen ayın aynı günlerine göre',full:['Geçen ay tamamı',pm1,pmEnd]}}}
 function stats(a,b){const P=pays().filter(x=>x.d>=a&&x.d<=b),I=imps().filter(x=>x.date>=a&&x.date<=b);
  let ciro=P.reduce((s,p)=>s+nm(p.cash)+nm(p.card)+nm(p.other),0),orders=P.reduce((s,p)=>s+nm(p.orders),0);
- const agg={};let qty=0,cost=0,lineT=0;for(const x of I)for(const r of x.rows||[]){const n=r.internal;if(!n||n==='__skip')continue;const q=nm(r.qty),t=nm(r.total);const o=agg[n]??={n,q:0,t:0};o.q+=q;o.t+=t;qty+=q;lineT+=t;try{cost+=q*rcost(x.l,n)}catch(e){}}
+ const agg={};let qty=0,cost=0,lineT=0;for(const x of I)for(const r of x.rows||[]){const n=r.internal;if(!n||n==='__skip')continue;const q=nm(r.qty),t=nm(r.total);const o=agg[n]??={n,q:0,t:0,c:0};o.q+=q;o.t+=t;qty+=q;lineT+=t;let uc=0;try{uc=rcost(x.l,n)||0}catch(e){}o.c+=q*uc;cost+=q*uc}
  if(!P.length)ciro=lineT;return {ciro,orders,qty,cost,kar:ciro/1.10-cost,agg,days:new Set([...P.map(x=>x.d),...I.map(x=>x.date)]).size}}
 const pctH=(c,p)=>{if(!(p>0))return '<small class="hint">önceki dönem verisi yok</small>';const v=(c-p)/p*100,up=v>=0;if(Math.abs(v)<0.05)return '<small class="hint">= aynı</small>';return `<small class="${up?'ok':'red'}">${up?'▲':'▼'} %${Math.abs(v).toLocaleString('tr-TR',{maximumFractionDigits:1})}</small>`};
+/* Sürüm 212: kâr, ciro ve menü analizi (KDV %10 varsayılır; maliyeti eksik ürünler kâr listelerine girmez) */
+function prof(list){if(!list.length)return '';const P=list.map(o=>({...o,net:o.t/1.10,k:o.t/1.10-o.c,ok:o.c>0})),K=P.filter(o=>o.ok&&o.q>0);
+ const mg=o=>o.net>0?o.k/o.net*100:0,pc=v=>'%'+Math.round(v).toLocaleString('tr-TR'),miss=P.filter(o=>!o.ok).length;
+ const line=(o,v,extra)=>`<tr><td>${esc(o.n)}</td><td>${qf(o.q)}</td><td>${tl(v)}</td><td>${extra}</td></tr>`;
+ const tbl=(h,rows)=>`<div class="tw"><table><thead><tr><th>Ürün</th><th>Adet</th><th>${h[0]}</th><th>${h[1]}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+ const byK=[...K].sort((a,b)=>b.k-a.k),byT=[...P].sort((a,b)=>b.t-a.t),totT=P.reduce((s,o)=>s+o.t,0);
+ /* menü analizi: satış adedi ortalamanın %70'i üstü = popüler; birim kâr ağırlıklı ortalamanın üstü = kârlı */
+ let me='';if(K.length>=4){const qa=K.reduce((s,o)=>s+o.q,0)/K.length*0.7,ua=K.reduce((s,o)=>s+o.k,0)/K.reduce((s,o)=>s+o.q,0);
+  const G={y:[],b:[],s:[],z:[]};for(const o of K){const pop=o.q>=qa,hi=o.k/o.q>=ua;G[pop&&hi?'y':pop?'b':hi?'s':'z'].push(o)}
+  const grp=(k,ic,t,d)=>G[k].length?`<div class="card"><b>${ic} ${t} <small class="hint">(${G[k].length})</small></b><small class="hint">${d}</small><span>${G[k].sort((a,b)=>b.q-a.q).slice(0,8).map(o=>esc(o.n)).join(', ')}${G[k].length>8?' …':''}</span></div>`:'';
+  me=`<details class="pd92"><summary><b>🧭 Menü analizi</b><span>satış × kâr</span></summary><div style="display:grid;gap:8px;padding:6px 0">
+  ${grp('y','⭐','Yıldızlar','Çok satıyor, kârı da yüksek. Dokunma, hep stokta olsun, menüde öne çıkar.')}
+  ${grp('b','🐎','Çok satan ama az kâr bırakan','Fiyatı biraz artırmak ya da porsiyon/malzeme maliyetini düşürmek en çok bunlarda işe yarar.')}
+  ${grp('s','💎','Kârlı ama az satan','Personel önersin, menüde görünür yere al, kampanyaya koy.')}
+  ${grp('z','🪨','Az satan, az kâr bırakan','Menüden çıkarmayı ya da tarifini değiştirmeyi düşün.')}</div></details>`}
+ const cats={};for(const o of P){const c=db.menuCats22?.[o.n]||'Diğer',x=cats[c]??={c,t:0,k:0,ok:true};x.t+=o.t;if(o.ok)x.k+=o.k;else x.ok=false}
+ const CL=Object.values(cats).sort((a,b)=>b.t-a.t);
+ return `<details class="pd92" open><summary><b>💰 En çok kâr getirenler</b><span>KDV hariç · ${K.length} ürün</span></summary>${K.length?tbl(['Kâr','Kâr oranı'],byK.slice(0,10).map(o=>line(o,o.k,pc(mg(o)))).join('')):'<p class="hint">Reçete ya da alış fiyatı girilmediği için kâr hesaplanamıyor.</p>'}</details>
+ ${K.length?`<details class="pd92"><summary><b>📉 En az kâr getirenler</b><span>en alttaki 10</span></summary>${tbl(['Kâr','Kâr oranı'],[...byK].reverse().slice(0,10).map(o=>line(o,o.k,`<span class="${mg(o)<40?'red':''}">${pc(mg(o))}</span>`)).join(''))}<p class="hint">Kâr oranı %40'ın altındakiler kırmızı: fiyat ya da reçete gözden geçirilmeli.</p></details>`:''}
+ <details class="pd92"><summary><b>🧾 En çok ciro</b><span>ilk 10</span></summary>${tbl(['Ciro','Payı'],byT.slice(0,10).map(o=>line(o,o.t,totT?pc(o.t/totT*100):'—')).join(''))}</details>
+ <details class="pd92"><summary><b>🧾 En az ciro</b><span>son 10</span></summary>${tbl(['Ciro','Payı'],[...byT].reverse().slice(0,10).map(o=>line(o,o.t,totT?pc(o.t/totT*100):'—')).join(''))}</details>
+ <details class="pd92"><summary><b>📊 Kategoriler</b><span>ciro ve kâr</span></summary><div class="tw"><table><thead><tr><th>Kategori</th><th>Ciro</th><th>Payı</th><th>Kâr</th></tr></thead><tbody>${CL.map(c=>`<tr><td>${esc(c.c)}</td><td>${tl(c.t)}</td><td>${totT?pc(c.t/totT*100):'—'}</td><td>${c.k?tl(c.k)+(c.ok?'':' *'):'—'}</td></tr>`).join('')}</tbody></table></div>${CL.some(c=>!c.ok)?'<p class="hint">* Bazı ürünlerin maliyeti eksik, kâr eksik görünür.</p>':''}</details>
+ ${me}${miss?`<p class="hint">${miss} ürünün reçetesi ya da alış fiyatı eksik; bunlar kâr listelerine girmedi.</p>`:''}`}
 function dCmp(){const R=cmpRanges(),r=R[cp],C=stats(r.a,r.b),Pv=stats(r.pa,r.pb),F=r.full?stats(r.full[1],r.full[2]):null;
  const act=n=>{const ls=f.l==='all'?cafes().map(([i])=>i):[+f.l];return ls.some(l=>db.menuBranch31?.[l]?.[n]?.active!==false)};
  const list=Object.values(C.agg).sort((x,y)=>y.q-x.q||y.t-x.t),top=list.slice(0,10),sold=new Set(list.map(o=>o.n));
@@ -2504,7 +2527,8 @@ function dCmp(){const R=cmpRanges(),r=R[cp],C=stats(r.a,r.b),Pv=stats(r.pa,r.pb)
  ${F?`<div class="card"><b>${esc(r.full[0])}</b><span>Ciro ${tl(F.ciro)}${F.cost>0?` · Maliyet ${tl(F.cost)} · Brüt kâr ${tl(F.kar)}`:''} · ${Number(F.qty).toLocaleString('tr-TR')} ürün</span></div>`:''}
  <details class="pd92" open><summary><b>🔝 En çok satanlar</b><span>adet · ciro</span></summary><div class="bc92">${top.length?rows(top,top[0].q):'<p class="hint">Satış yok.</p>'}</div></details>
  <details class="pd92" open><summary><b>🔻 En az satanlar</b><span>satılanlar içinde</span></summary><div class="bc92">${lw.length?rows(lw,top[0]?.q||1):'<p class="hint">Satış yok.</p>'}</div></details>
- <details class="pd92"><summary><b>⛔ Hiç satılmayanlar</b><span>${zero.length} ürün · menüde açık</span></summary><p class="hint" style="padding:6px 2px">${zero.length?zero.map(esc).join(', '):'Menüdeki her ürün en az bir kez satılmış.'}</p></details>`}`;
+ <details class="pd92"><summary><b>⛔ Hiç satılmayanlar</b><span>${zero.length} ürün · menüde açık</span></summary><p class="hint" style="padding:6px 2px">${zero.length?zero.map(esc).join(', '):'Menüdeki her ürün en az bir kez satılmış.'}</p></details>
+ ${prof(list)}`}`;
  for(const b of wrap.querySelectorAll('[data-cp]'))b.onclick=()=>{cp=b.dataset.cp;draw()}}
 function draw(){const fn={day:dDay,cmp:dCmp,prod:dProd,an:dAn,ik:dIk,ip:dIp}[tab];if(fn)fn();bind()}
 
@@ -6274,7 +6298,7 @@ function changes(){const out=[];for(const r of S.rows){if(!r.p)continue;const p=
 async function download(name,text){const blob=new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'});
  const d=window.claude&&await claude.use('downloads').catch(()=>null);if(d)await d.save({filename:name,data:blob});else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove()}}
 const cell=v=>{v=typeof v==='number'?(v?String(Number(v.toFixed(2))).replace('.',','):''):String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-function template(){const H=['Kod','Ürün','Kategori','Alış birimi','Alış fiyatı (₺ / alış birimi)','En az stok','Stok birimi','Raf ömrü (gün)'];
+function template(){const H=['Kod','Ürün','Kategori','Alış birimi','Alış fiyatı (₺ KDV hariç / alış birimi)','En az stok','Stok birimi','Raf ömrü (gün)'];
  const L=[H.join(';')];for(const p of prods()){const f=fac(p);L.push([p.code||'',p.n,p.cat||'',unitB(p)+(f>1?' ('+qf(f)+' '+p.unit+')':''),lastCost(p),minOf(p,S.l),p.unit||'',db.shelf148?.[p.id]||0].map(cell).join(';'))}
  return L.join('\r\n')}
 
@@ -6286,7 +6310,7 @@ function draw(){if(!box.open)return;const C=cafes(),me=window.user146?.(),Cs=C.f
  const ch=changes(),um=S.rows.filter(r=>!r.p),mt=S.rows.length-um.length;
  box.querySelector('.in').innerHTML=`<ol><li><b>Şablonu indir.</b> Bütün ürünler ve şimdiki değerleri içinde gelir.</li><li>Excel'de açıp eksikleri doldur. Değiştirmediğin hücreye dokunma, boş bırakılan hücre hiçbir şeyi silmez.</li><li>Dosyayı yükle <i>ya da</i> Excel'de hücreleri seçip kopyala, aşağıdaki kutuya yapıştır.</li><li>Önizlemeye bak, <b>Kaydet</b>.</li></ol>
  <label>En az stok hangi şube için?<select id="xll164">${Cs.length>1?`<option value="all"${S.l==='all'?' selected':''}>Bütün kafeler (aynı değer)</option>`:''}${Cs.map(l=>`<option value="${l}"${String(S.l)===String(l)?' selected':''}>${esc(short(locs[l]))}</option>`).join('')}</select></label>
- <p class="hint">Alış fiyatı alış birimiyle yazılır (şişe, koli, kg); sistem stok birimine çevirir. Faturası gelince gerçek fiyat bunun yerine geçer. Raf ömrü: açılmamış ürünün kaç gün dayandığı.</p>
+ <p class="hint">Alış fiyatı <b>KDV hariç</b> ve alış birimiyle yazılır (şişe, koli, kg); sistem stok birimine çevirir. Faturası gelince gerçek fiyat bunun yerine geçer. Raf ömrü: açılmamış ürünün kaç gün dayandığı.</p>
  <div class="act"><button type="button" id="xlt164">⬇️ Şablonu indir</button><button type="button" id="xlf164">📂 Excel / CSV dosyası yükle</button><input type="file" id="xlfi164" accept=".xlsx,.csv,.txt" hidden></div>
  <textarea id="xlp164" placeholder="Excel'den kopyaladığın hücreleri buraya yapıştır. Sütunlar: Ürün · Alış fiyatı · En az stok · Raf ömrü (başlık satırı varsa sırası önemli değil)"></textarea>
  <div class="act"><button type="button" id="xlr164">Önizle</button>${S.rows.length?'<button type="button" id="xlc164">Temizle</button>':''}</div>
