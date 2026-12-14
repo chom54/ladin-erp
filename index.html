@@ -7706,18 +7706,29 @@ new MutationObserver(()=>{try{badges()}catch(e){}}).observe(E('staffRows')||docu
 let sm=thisM();
 const okL=l=>{try{const s=E('scope20')?.value;return !s||s==='all'||String(l)===s}catch(e){return true}};
 function activeIn(p,m){const a=m+'-01',b=monthEnd(m);const ps=p.periods44||[];if(!ps.length)return p.active!==false;return ps.some(x=>(x.start||'0000')<=b&&(!x.end||x.end>=a))}
-function summary(){const sec=E('staff');if(!sec||sec.hidden)return;let box=E('ms202');if(!box){box=document.createElement('div');box.id='ms202';const t=E('staffRows')?.closest('.scroll')||sec.querySelector('table');const anchor=sec.querySelector('#staffForm');(anchor||t)?.after(box)}
- const L=(db.staff||[]).filter(p=>okL(p.l)&&activeIn(p,sm));let ft=0,ptT=0,sgk=0,nsgk=0,ptH=0;const lines=[];
+let sl=null;
+function summary(){const sec=E('staff');if(!sec||sec.hidden)return;let box=E('ms202');if(!box){box=document.createElement('div');box.id='ms202';const anchor=sec.querySelector('#staffForm');(anchor||E('staffRows')?.closest('.scroll'))?.after(box)}
+ /* Sürüm 209: SGK, yemek ve yol burada girilir (şube + ay); Maaş / avans ekranındaki kutularla aynı kayıt */
+ const cafes=locs.map((n,i)=>i).filter(i=>okL(i)&&!(window.isProduction?isProduction(i):/üretim|depo/i.test(locs[i])));if(sl==null||!cafes.includes(sl))sl=cafes.length===1?cafes[0]:'all';
+ const LS=sl==='all'?cafes:[sl];
+ const L=(db.staff||[]).filter(p=>LS.includes(+p.l)&&activeIn(p,sm));let ft=0,ptT=0,sgk=0,nsgk=0,ptH=0;const lines=[];
  for(const p of L){const x=db.pay48?.[p.l+'|'+sm+'|'+p.id];if(isPT(p)){const h=monthH(p,sm),v=h*p.pt202.rate;ptT+=v;ptH+=h;lines.push([p,h,v])}else ft+=x?n0(x.salary):n0(p.values?.[2]);if(p.sgk198===false)nsgk++;else sgk++}
  const extra=L.reduce((s,p)=>{const x=db.pay48?.[p.l+'|'+sm+'|'+p.id];return s+(x?n0(x.bonus)+n0(x.overtime)-n0(x.deduct):0)},0);
- const locsU=[...new Set(L.map(p=>p.l))];let sg=0,ml=0,tr=0;for(const l of locs.map((n,i)=>i).filter(okL)){const c=db.staffCosts52?.[l+'|'+sm];if(!c)continue;sg+=n0(c.sgk);ml+=n0(c.meal);tr+=n0(c.travel)}const oth=sg+ml+tr;
- box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>💰 Aylık maaş gideri</b><input type="month" id="msm202" value="${sm}" style="width:auto"></div>
- <div class="g"><div><small>Tam zamanlı maaşlar</small><b class="big">${tl(ft)}</b></div><div><small>Part-time (${hf(ptH)})</small><b class="big">${tl(ptT)}</b></div>${extra?`<div><small>Prim + mesai − kesinti</small><b class="big">${tl(extra)}</b></div>`:''}<div><small>Maaşlar toplamı</small><b class="big">${tl(ft+ptT+extra)}</b></div></div>
- <div class="g"><div><small>Sigorta (SGK)</small><b class="big">${tl(sg)}</b></div><div><small>Yemek</small><b class="big">${tl(ml)}</b></div><div><small>Yol</small><b class="big">${tl(tr)}</b></div><div style="border-color:#214b35"><small>Toplam personel gideri</small><b class="big">${tl(ft+ptT+extra+oth)}</b></div></div>
- <small>Sigorta, yemek ve yol tutarları Maaş / avans ekranının altındaki aylık kutulardan gelir${oth?'':' (bu ay henüz girilmemiş)'}.</small>
- <small>${L.length} personel · ${sgk} sigortalı · ${nsgk} sigortasız. Part-time tutarı vardiya çizelgesindeki saatlerden hesaplanır ("Gerçek sa" girildiyse o kullanılır).</small>
+ const C=k=>LS.reduce((s,l)=>s+n0(db.staffCosts52?.[l+'|'+sm]?.[k]),0);const sg=C('sgk'),ml=C('meal'),tr=C('travel'),oth=sg+ml+tr,one=sl!=='all';
+ const cost=(k,t,v)=>one?`<div><small>${t}</small><input type="number" min="0" step="0.01" inputmode="decimal" data-k="${k}" placeholder="TL" value="${db.staffCosts52?.[sl+'|'+sm]?.[k]??''}" style="margin-top:4px"></div>`:`<div><small>${t}</small><b class="big">${tl(v)}</b></div>`;
+ box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>💰 Aylık personel gideri</b><span style="display:flex;gap:6px;flex-wrap:wrap">${cafes.length>1?`<select id="msl202" style="width:auto">${cafes.length>1?'<option value="all">Tüm şubeler</option>':''}${cafes.map(i=>`<option value="${i}">${esc(String(locs[i]).replace(/^.*· /,''))}</option>`).join('')}</select>`:''}<input type="month" id="msm202" value="${sm}" style="width:auto"></span></div>
+ <div class="g"><div><small>Tam zamanlı maaşlar</small><b class="big">${tl(ft)}</b></div><div><small>Part-time (${hf(ptH)})</small><b class="big">${tl(ptT)}</b></div>${extra?`<div><small>Prim + mesai − kesinti</small><b class="big">${tl(extra)}</b></div>`:''}</div>
+ <div class="g">${cost('sgk','Sigorta (SGK)',sg)}${cost('meal','Yemek',ml)}${cost('travel','Yol',tr)}</div>
+ <div class="g"><div style="border-color:#214b35"><small>Toplam personel gideri</small><b class="big" id="mst202">${tl(ft+ptT+extra+oth)}</b></div></div>
+ <small>${one?'Sigorta, yemek ve yol bu şubenin bu ayki toplamıdır; yazınca aylık giderlere de işlenir.':'Sigorta, yemek ve yolu girmek için yukarıdan şube seç.'}</small>
+ <small>${L.length} personel · ${sgk} sigortalı · ${nsgk} sigortasız. Part-time tutarı vardiya çizelgesindeki saatlerden hesaplanır.</small>
  ${lines.length?lines.map(([p,h,v])=>`<div class="ln"><span>${esc(p.values[0])}</span><span>${hf(h)} × ${tl(p.pt202.rate)} = <b>${tl(v)}</b></span></div>`).join(''):''}`;
- E('msm202').onchange=e=>{sm=e.target.value||thisM();try{sync()}catch(x){}summary()}}
+ const s2=E('msl202');if(s2){s2.value=String(sl);s2.onchange=()=>{sl=s2.value==='all'?'all':+s2.value;summary()}}
+ E('msm202').onchange=e=>{sm=e.target.value||thisM();try{sync()}catch(x){}summary()};
+ for(const i of box.querySelectorAll('input[data-k]'))i.oninput=()=>{const v=i.value.trim()===''?'':Math.max(0,n0(i.value));db.staffCosts52??={};const c=db.staffCosts52[sl+'|'+sm]??={};if(v==='')delete c[i.dataset.k];else c[i.dataset.k]=v;save();
+  const t=ft+ptT+extra+['sgk','meal','travel'].reduce((s,k)=>s+n0(c[k]),0);E('mst202').textContent=tl(t)}}
+/* Maaş / avans ekranındaki aynı kutular gizlenir: tek yerden girilsin */
+{const hide=()=>{const h=E('cost52');if(!h||h.dataset.h209)return;h.dataset.h209=1;h.style.display='none';const n=document.createElement('p');n.className='hint';n.innerHTML='Sigorta, yemek ve yol masrafları artık <b>Personel</b> ekranındaki "Aylık personel gideri" kutusundan girilir.';h.after(n)};hide();new MutationObserver(hide).observe(E('payroll')||document.body,{childList:true})}
 
 /* ---- vardiya: bu haftanın part-time hakedişi ---- */
 function week(){const sec=E('shifts');if(!sec||sec.hidden)return;const d=E('w42date')?.value,l=E('w42loc')?.value;if(!d||l==null)return;const m=mon(d);
