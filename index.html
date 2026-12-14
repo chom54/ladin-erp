@@ -2580,6 +2580,44 @@ function budH(){if(!canF())return '';if(f.l==='all')return `<details class="pd92
  ${set.length?`<div class="bc92">${set.map(row).join('')}</div><p class="hint">Kırmızı: bütçe aşıldı. Turuncu: bu tempoyla ay sonunda aşacak (alımlarda). Alım tutarları KDV hariç.</p>`:'<p class="hint" style="padding:4px 2px">Aşağıdan kalemlere aylık bütçe yaz; her ay aynı bütçe geçerli olur.</p>'}
  <details style="margin-top:6px"><summary style="cursor:pointer;font-weight:600">✏️ Bütçeleri düzenle</summary><div class="tw"><table><tbody>${ALL.map(x=>`<tr><td>${esc(x.n)}<br><small class="hint">bu ay ${tl(x.v)}</small></td><td><input type="number" min="0" step="100" inputmode="numeric" data-bk="${esc(x.k)}" value="${+B[x.k]>0?+B[x.k]:''}" placeholder="Bütçe ₺" style="width:110px;min-height:34px"></td></tr>`).join('')}</tbody></table></div></details></details>`}
 function bindB(){for(const i of wrap.querySelectorAll('input[data-bk]'))i.onchange=()=>{const l=+f.l,B=db.budget217[l]??={},v=nm(i.value);if(v>0)B[i.dataset.bk]=v;else delete B[i.dataset.bk];save();const op=[...wrap.querySelectorAll('details')].map(d=>d.open);draw();[...wrap.querySelectorAll('details')].forEach((d,k)=>{if(op[k]!=null)d.open=op[k]})}}
+/* Sürüm 218: KDV tahmini, nakit akışı (30 gün), geçen yılla karşılaştırma, haftalık özet (panelde + paylaş) */
+db.cash218??={};
+const ymd=d=>d.slice(0,10);
+function kdvH(){if(!canF())return '';const t=isoD(new Date()),m=t.slice(0,7),m1=m+'-01',ls=f.l==='all'?cafes().map(([i])=>i):[+f.l];
+ const S=stats(m1,t),sat=S.ciro*10/110;let al=0,alN=0;for(const x of db.trades||[]){if(x.k!=='Satın alma'||!ls.includes(x.l))continue;const d=isoM(x.invoiceDate||x.date);if(!d||d.slice(0,7)!==m)continue;const v=nm(x.vat);if(!(v>0))continue;const tt=nm(x.total);al+=tt-tt/(1+v/100);alN++}
+ const dim=new Date(+m.slice(0,4),+m.slice(5),0).getDate(),fc=S.days?sat/S.days*dim:sat,net=sat-al,netF=fc-al;
+ return `<details class="pd92"><summary><b>🧾 KDV tahmini</b><span>${m.slice(5)}. ay · ${net>=0?'ödenecek ~'+tl(net):'devreden ~'+tl(-net)}</span></summary>
+ <div class="sm" style="margin-top:6px"><div><small>Satışlardaki KDV (%10)</small><b>${tl(sat)}</b><small class="hint">ay sonu ~${tl(fc)}</small></div><div><small>Alış faturalarındaki KDV</small><b>${tl(al)}</b><small class="hint">${alN} fatura satırı</small></div><div><small>Ödenecek KDV</small><b class="${net>0?'red':'ok'}">${tl(Math.max(0,net))}</b><small class="hint">ay sonu tahmini ~${tl(Math.max(0,netF))}</small></div></div>
+ <p class="hint">Kaba tahmindir: satışların hepsi %10 KDV'li sayıldı. Elektrik, kira gibi faturaların KDV'si sisteme girilmediği için düşülmedi; gerçek tutar biraz daha az olur. Kesin rakam muhasebecinden.</p></details>`}
+function cashH(){if(!canF())return '';const t=isoD(new Date()),end=addD(t,30),ls=f.l==='all'?cafes().map(([i])=>i):[+f.l],key=f.l;const start=nm(db.cash218[key]);
+ const S=stats(addD(t,-13),t),pace=S.days?S.ciro/S.days:0;const ev=[];
+ for(const r of db.cal48||[]){if(r.dir!=='out'||r.done||!r.date||!ls.includes(+r.l))continue;if(r.date<=end)ev.push({d:r.date<t?t:r.date,a:-nm(r.amount),n:(r.type||'Ödeme')+' · '+(r.party||'')+(r.date<t?' (gecikmiş)':'')})}
+ const m=t.slice(0,7),nextM=(()=>{const x=new Date(m+'-15');x.setMonth(x.getMonth()+1);return isoD(x).slice(0,7)})();
+ for(const l of ls){for(const x of fixedRows(l,m)){if(x.r.paid||!(x.v>0)||TAX217.test(x.r.name||'')||x.r.cid100!=null)continue;const d=x.r.paydate&&x.r.paydate>=t?x.r.paydate:addD(m+'-01',new Date(+m.slice(0,4),+m.slice(5),0).getDate()-1);if(d<=end)ev.push({d:d<t?t:d,a:-x.v,n:x.r.name+' ('+short(locs[l]).replace(/^LADİN /,'')+')'})}}
+ try{const due=window.supplierDue197?window.supplierDue197(nextM).filter(x=>ls.some(l=>{try{return company(l)===x.c}catch(e){return true}})):[];const tot=due.reduce((s,x)=>s+x.due,0);const d10=nextM+'-10';if(tot>0&&d10<=end)ev.push({d:d10,a:-tot,n:'Tedarikçi ödemeleri ('+due.length+' cari)'})}catch(e){}
+ ev.sort((a,b)=>a.d<b.d?-1:1);let bal=start,low=start,lowD=t;const rows=[];let last=t;
+ for(const e of ev){bal+=pace*Math.max(0,(new Date(e.d)-new Date(last))/864e5);last=e.d;bal+=e.a;rows.push({...e,bal});if(bal<low){low=bal;lowD=e.d}}
+ bal+=pace*Math.max(0,(new Date(end)-new Date(last))/864e5);const out=ev.reduce((s,e)=>s-e.a,0);
+ return `<details class="pd92"><summary><b>💧 Nakit akışı (30 gün)</b><span>${low<0?'<b class="red">'+day(lowD)+' sıkışma</b>':'sıkışma görünmüyor'}</span></summary>
+ <div class="g" style="margin-top:6px"><label>Kasada + bankada şu an (₺)<input type="number" id="cs218" inputmode="numeric" value="${start||''}" placeholder="Bugünkü para"></label></div>
+ <div class="sm" style="margin-top:6px"><div><small>Gelecek (ciro tahmini)</small><b>${tl(pace*30)}</b><small class="hint">son 14 günün ortalaması, günde ${tl(pace)}</small></div><div><small>Çıkacak</small><b>${tl(out)}</b><small class="hint">${ev.length} ödeme</small></div><div><small>30 gün sonra tahmini</small><b class="${bal<0?'red':'ok'}">${tl(bal)}</b></div><div><small>En düşük nokta</small><b class="${low<0?'red':''}">${tl(low)}</b><small class="hint">${day(lowD)}</small></div></div>
+ ${rows.length?`<div class="tw"><table><thead><tr><th>Tarih</th><th>Ödeme</th><th>Tutar</th><th>Kalan</th></tr></thead><tbody>${rows.map(e=>`<tr><td>${day(e.d).slice(0,5)}</td><td style="white-space:normal">${esc(e.n)}</td><td>${tl(-e.a)}</td><td class="${e.bal<0?'red':''}">${tl(e.bal)}</td></tr>`).join('')}</tbody></table></div>`:''}
+ <p class="hint">Gelir tarafına cironun tamamı yazıldı (hammadde alımları tedarikçi ödemesi olarak düşülüyor). Çek/senetler Ödeme takviminden, sabit giderler Aylık giderlerden (ödenmemişler), tedarikçiler Cariler'den gelir.</p></details>`}
+const yAgo=d=>{const x=new Date(d+'T12:00:00');x.setFullYear(x.getFullYear()-1);return isoD(x)};
+function yearH(r,C){const Y=stats(yAgo(r.a),yAgo(r.b));if(!Y.days)return `<p class="hint">Geçen yılın aynı dönemi için veri yok; veri biriktikçe burada "geçen yıla göre" karşılaştırma çıkar.</p>`;
+ return `<div class="card"><b>📅 Geçen yıl aynı dönem (${day(yAgo(r.a))}${r.a!==r.b?' – '+day(yAgo(r.b)):''})</b><span>Ciro ${tl(Y.ciro)} ${pctH(C.ciro,Y.ciro)} · ${Number(Y.qty).toLocaleString('tr-TR')} ürün</span></div>`}
+function bindC(){const c=E('cs218');if(c)c.onchange=()=>{const v=nm(c.value);if(c.value.trim())db.cash218[f.l]=v;else delete db.cash218[f.l];save();const op=[...wrap.querySelectorAll('details')].map(d=>d.open);draw();[...wrap.querySelectorAll('details')].forEach((d,k)=>{if(op[k]!=null)d.open=op[k]})}}
+/* haftalık özet: panelde pazartesi–çarşamba görünür, kapatılabilir, WhatsApp'tan paylaşılır */
+function weekText(){const t=isoD(new Date()),w1=addD(monD(t),-7),w2=addD(w1,6),A=stats(w1,w2),B=stats(addD(w1,-7),addD(w1,-1)),L=leak(w1,w2);
+ const pc=(c,p)=>p>0?((c-p)/p*100>=0?'▲ %':'▼ %')+Math.abs(Math.round((c-p)/p*100)):'';const top=Object.values(A.agg).sort((a,b)=>b.q-a.q);
+ return {w1,w2,A,B,L,top,txt:`LADİN · Geçen hafta (${day(w1)} – ${day(w2)})\nCiro: ${tl(A.ciro)} ${pc(A.ciro,B.ciro)}\n${A.cost>0?'Brüt kâr: '+tl(A.kar)+' '+pc(A.kar,B.kar)+'\n':''}Satılan ürün: ${A.qty} · Adisyon: ${A.orders}\nKaçak (ikram, indirim, fire, sayım, kasa): ${tl(L.t)}\nEn çok: ${top.slice(0,3).map(o=>o.n+' '+o.q).join(', ')}\nEn az: ${top.slice(-3).reverse().map(o=>o.n+' '+o.q).join(', ')}`}}
+window.weekCard218=()=>weekCard();function weekCard(){if(!canF())return;const host=E('dash55')||E('dashboard');if(!host||host.hidden)return;const t=isoD(new Date()),wd=new Date().getDay();const key=monD(t);let box=E('wk218');
+ if(!(wd>=1&&wd<=3)||db.wkSeen218===key){box?.remove();return}const fl=f.l;f.l='all';let W;try{W=weekText()}finally{f.l=fl}if(!W.A.days){box?.remove();return}
+ if(!box){box=document.createElement('div');box.id='wk218';box.style.cssText='border:1px solid #cfe0d3;border-radius:12px;background:#f7fbf8;padding:10px 12px;margin:10px 0;display:grid;gap:6px';const ac=E('ac149');ac?ac.before(box):host.prepend(box)}
+ box.innerHTML=`<b>📬 Geçen haftanın özeti</b><pre style="white-space:pre-wrap;font:14px/1.5 system-ui;margin:0">${esc(W.txt.split('\n').slice(1).join('\n'))}</pre><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="wks218">📤 Paylaş</button><button type="button" class="secondary" id="wkx218">Kapat</button></div>`;
+ E('wks218').onclick=async()=>{try{if(navigator.share){await navigator.share({text:W.txt});return}}catch(e){return}window.open('https://wa.me/?text='+encodeURIComponent(W.txt),'_blank')};
+ E('wkx218').onclick=()=>{db.wkSeen218=key;save();box.remove()}}
+{let busy2=false;const chk=()=>{try{const h=E('dash55')||E('dashboard');if(h&&!h.hidden&&!E('wk218'))weekCard()}catch(e){}};new MutationObserver(()=>{if(busy2)return;busy2=true;setTimeout(()=>{busy2=false;chk()},400)}).observe(document.body,{childList:true,subtree:true});{const po=openTab;openTab=function(id){const r=po.apply(this,arguments);if(id==='dashboard')setTimeout(chk,200);return r}}setTimeout(chk,1500)}
 /* Sürüm 212: kâr, ciro ve menü analizi (KDV %10 varsayılır; maliyeti eksik ürünler kâr listelerine girmez) */
 function prof(list){if(!list.length)return '';const P=list.map(o=>({...o,net:o.t/1.10,k:o.t/1.10-o.c,ok:o.c>0})),K=P.filter(o=>o.ok&&o.q>0);
  const mg=o=>o.net>0?o.k/o.net*100:0,pc=v=>'%'+Math.round(v).toLocaleString('tr-TR'),miss=P.filter(o=>!o.ok).length;
@@ -2617,12 +2655,12 @@ function dCmp(){const R=cmpRanges(),r=R[cp],C=stats(r.a,r.b),Pv=stats(r.pa,r.pb)
  ${!C.days&&!Pv.days?'<p class="hint">Bu dönem için yüklenmiş Adisyo raporu yok.</p>':`
  <div class="sm">${card('Ciro (KDV dahil)',C.ciro,Pv.ciro)}${noCost?'<div><small>Hammadde maliyeti</small><b>—</b><small class="hint">reçete ya da alış fiyatı eksik</small></div>':card('Hammadde maliyeti',C.cost,Pv.cost)+card('Brüt kâr (KDV hariç)',C.kar,Pv.kar)}${card('Satılan ürün',C.qty,Pv.qty,false)}${C.orders||Pv.orders?card('Adisyon',C.orders,Pv.orders,false):''}${C.orders?`<div><small>Ortalama adisyon</small><b>${tl(C.ciro/C.orders)}</b>${Pv.orders?pctH(C.ciro/C.orders,Pv.ciro/Pv.orders):''}</div>`:''}</div>
  ${F?`<div class="card"><b>${esc(r.full[0])}</b><span>Ciro ${tl(F.ciro)}${F.cost>0?` · Maliyet ${tl(F.cost)} · Brüt kâr ${tl(F.kar)}`:''} · ${Number(F.qty).toLocaleString('tr-TR')} ürün</span></div>`:''}
- ${forecast()}${bepH()}${budH()}${leakH(r,C,Pv)}${trend(C,Pv)}${zam()}${verim(r.a,r.b)}${branchesH(r)}${daysH()}
+ ${yearH(r,C)}${forecast()}${bepH()}${budH()}${kdvH()}${cashH()}${leakH(r,C,Pv)}${trend(C,Pv)}${zam()}${verim(r.a,r.b)}${branchesH(r)}${daysH()}
  <details class="pd92" open><summary><b>🔝 En çok satanlar</b><span>adet · ciro</span></summary><div class="bc92">${top.length?rows(top,top[0].q):'<p class="hint">Satış yok.</p>'}</div></details>
  <details class="pd92" open><summary><b>🔻 En az satanlar</b><span>satılanlar içinde</span></summary><div class="bc92">${lw.length?rows(lw,top[0]?.q||1):'<p class="hint">Satış yok.</p>'}</div></details>
  <details class="pd92"><summary><b>⛔ Hiç satılmayanlar</b><span>${zero.length} ürün · menüde açık</span></summary><p class="hint" style="padding:6px 2px">${zero.length?zero.map(esc).join(', '):'Menüdeki her ürün en az bir kez satılmış.'}</p></details>
  ${prof(list)}`}`;
- for(const b of wrap.querySelectorAll('[data-cp]'))b.onclick=()=>{cp=b.dataset.cp;draw()};bindX();bindB()}
+ for(const b of wrap.querySelectorAll('[data-cp]'))b.onclick=()=>{cp=b.dataset.cp;draw()};bindX();bindB();bindC()}
 function draw(){const fn={day:dDay,cmp:dCmp,prod:dProd,an:dAn,ik:dIk,ip:dIp}[tab];if(fn)fn();bind()}
 
 /* ---- Günlük özet ---- */
@@ -7505,6 +7543,7 @@ function supplierDue(m,loc){const out=new Map();
  return [...out.values()].filter(o=>o.here).map(o=>{let b=0;try{b=balances(o.c,o.cid).b}catch(e){}return {...o,name:cname(o.cid),due:Math.max(0,Math.round(b-o.after))}}).filter(o=>o.due>0.5||o.prev>0).sort((a,b)=>b.due-a.due)}
 const goPay=m=>{try{window.openCari87?openCari87():openTab('cari87')}catch(e){}setTimeout(()=>{const pm=E('pm99');if(pm){pm.value=prevM(m);pm.dispatchEvent(new Event('change'));E('pay99')?.scrollIntoView({block:'start'})}},250)};
 
+window.supplierDue197=supplierDue;
 window.alerts197=()=>{const A=[],t=today(),hr=new Date().getHours();
  /* 1) gün sonu yapılmayan günler (sistem o şubede kullanılmaya başladıktan sonra) */
  for(const l of locs.map((n,i)=>i).filter(i=>!isProd(i)&&okLoc(i))){
