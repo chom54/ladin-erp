@@ -8270,7 +8270,7 @@ db.seed225=1;try{save()}catch(e){}
    her gün sırayla kaydedilir; eşleşmeyen ürün çıkan günde durup sorar, sonra kaldığı yerden devam eder ===== */
 const E=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fdate=n=>{const all=[...String(n).matchAll(/(\d{1,2})[_.\-](\d{1,2})[_.\-](\d{4})/g)];const m=all[all.length-1];if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');const y=String(n).match(/(\d{4})[_.\-](\d{1,2})[_.\-](\d{1,2})/);return y?y[1]+'-'+y[2].padStart(2,'0')+'-'+y[3].padStart(2,'0'):''};
+const fdate=n=>{const S=String(n),all=[...S.matchAll(/(\d{1,2})[_.\-](\d{1,2})[_.\-](\d{4})/g)];const m=all[all.length-1];if(m){const t=new Date(Date.UTC(+m[3],+m[2]-1,+m[1])),h=S.slice(m.index+m[0].length).match(/^[_\s.\-](\d{1,2})[_.:\-](\d{2})/);if(h&&+h[1]<7)t.setUTCDate(t.getUTCDate()-1);return t.toISOString().slice(0,10)}const y=String(n).match(/(\d{4})[_.\-](\d{1,2})[_.\-](\d{1,2})/);return y?y[1]+'-'+y[2].padStart(2,'0')+'-'+y[3].padStart(2,'0'):''};
 const dmy=d=>d.split('-').reverse().join('.');
 const cafes=()=>locs.map((n,i)=>[i,n]).filter(([,n])=>!/üretim|depo|ada ars|yusuf/i.test(n));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
