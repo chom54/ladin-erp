@@ -8287,7 +8287,7 @@ async function xrows(f){if(/\.csv$/i.test(f.name)){const t=(await f.text()).repl
  const Z=await zip(),z=await Z.loadAsync(f),X=t=>new DOMParser().parseFromString(t,'application/xml');let ss=[];const sf=z.file('xl/sharedStrings.xml');if(sf){const d=X(await sf.async('string'));ss=[...d.getElementsByTagName('si')].map(si=>[...si.getElementsByTagName('t')].map(t=>t.textContent).join(''))}
  let path='xl/worksheets/sheet1.xml';if(!z.file(path))path=Object.keys(z.files).find(k=>/^xl\/worksheets\/[^/]+\.xml$/.test(k));const d=X(await z.file(path).async('string')),rows=[];
  for(const r of d.getElementsByTagName('row')){const a=[];for(const c of r.getElementsByTagName('c')){const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0]?.textContent??'';a[colN(c.getAttribute('r'))]=t==='s'?ss[+v]??'':t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):(t==='str'||t==='b'||t==='e')?v:(v===''?'':Number(v))}rows.push(a)}return rows}
-const hn=v=>String(v??'').toLocaleLowerCase('tr').replace(/ı/g,'i').replace(/[^a-z0-9]/g,'');
+const hn=v=>String(v??'').toLocaleLowerCase('tr').replace(/[çğıöşü]/g,c=>({ç:'c',ğ:'g',ı:'i',ö:'o',ş:'s',ü:'u'}[c])).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
 const p2=n=>String(n).padStart(2,'0');
 function bday(dv,hv){let y,mo,da,hh=null;if(typeof dv==='number'){const ms=Math.round((dv-25569)*864e5),t=new Date(ms);y=t.getUTCFullYear();mo=t.getUTCMonth()+1;da=t.getUTCDate();if(dv%1)hh=t.getUTCHours()}
  else{const s=String(dv||'');let m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m){y=+m[1];mo=+m[2];da=+m[3]}else if(m=s.match(/(\d{1,2})[./](\d{1,2})[./](\d{4})/)){y=+m[3];mo=+m[2];da=+m[1]}else return '';const h=s.match(/(\d{1,2}):\d{2}/);if(h)hh=+h[1]}
@@ -8295,6 +8295,14 @@ function bday(dv,hv){let y,mo,da,hh=null;if(typeof dv==='number'){const ms=Math.
  const t=new Date(Date.UTC(y,mo-1,da));if(hh!=null&&hh<7)t.setUTCDate(t.getUTCDate()-1);return t.toISOString().slice(0,10)}
 const cell=v=>{const s=String(v??'');return /[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
 async function splitHam(fs){const out=[],info=[];for(const f of fs){let rows;try{rows=await xrows(f)}catch(e){out.push(f);continue}
+ {const ci=rows.findIndex(r=>{const h=(r||[]).map(hn);return h.includes('urunadi')&&h.includes('siparistarihi')&&h.includes('urunmiktari')});
+  if(ci>=0){const H=rows[ci].map(hn),I=k=>H.indexOf(k),iN=I('urunadi'),iQ=I('urunmiktari'),iT=I('uruntutari'),iC=I('urunkategorisi'),iD=I('siparistarihi'),iH=I('siparissaati'),iB=I('subeadi'),iS=I('siparisdurumu');
+   const nmv=v=>{if(typeof v==='number')return v;let t=String(v??'').trim();if(!t||t==='NULL')return 0;if(/,\d+$/.test(t))t=t.replace(/\./g,'').replace(',','.');return +t||0};
+   const by={};let rest='';for(const r of rows.slice(ci+1)){if(!r||!String(r[iN]??'').trim()||String(r[iN]).trim()==='NULL')continue;if(iS>=0&&/a[cç][ıi]k/i.test(String(r[iS])))continue;const d=bday(r[iD],iH>=0?r[iH]:null);if(!d)continue;rest=rest||String(r[iB]??'').trim();
+    const k=String(r[iN]).trim().replace(/\s+/g,' '),day=by[d]??={},x=day[k]??={q:0,t:0,c:iC>=0?String(r[iC]??''):''};x.q+=nmv(r[iQ]);x.t+=iT>=0?nmv(r[iT]):0}
+   const days=Object.keys(by).sort();for(const d of days){const lines=['Restaurant Adı;Ürün;Kategori Adı;Adet;Birim Fiyat;Toplam Tutar',...Object.entries(by[d]).map(([n,x])=>[rest,n,x.c,String(x.q),x.q?String(Math.round(x.t/x.q*100)/100):'0',String(Math.round(x.t*100)/100)].map(cell).join(';'))];
+    out.push(new File([lines.join('\n')],'Urun_'+d.slice(8)+'_'+d.slice(5,7)+'_'+d.slice(0,4)+'.csv',{type:'text/csv'}))}
+   info.push('ürün çıkış raporu '+days.length+' güne bölündü');continue}}
  const hi=rows.findIndex(r=>(r||[]).some(c=>hn(c)==='adisyoorderno'));if(hi<0){out.push(f);continue}
  const H=rows[hi].map(hn),iD=H.indexOf('insertdate'),iH=H.indexOf('inserthours');if(iD<0){out.push(f);continue}
  const by={};for(const r of rows.slice(hi+1)){if(!r||!r.some(c=>String(c??'').trim()))continue;const d=bday(r[iD],iH>=0?r[iH]:null);if(!d)continue;(by[d]??=[]).push(r)}
