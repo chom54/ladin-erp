@@ -2705,7 +2705,7 @@ function dAn(){const P=pays().filter(x=>x.d>=f.a&&x.d<=f.b);
  const topW=[...W].sort((a,b)=>b.v-a.v).slice(0,2).filter(x=>x.v>0).map(x=>x.i);
  const H={};let hasH=false;for(const p of P)for(const [h,x] of Object.entries(p.hrs||{})){hasH=true;const o=H[h]??={t:0,n:0};o.t+=x.t;o.n+=x.n}
  const nd=new Set(P.filter(p=>p.hrs).map(p=>p.d+'|'+p.l)).size||1;
- const HL=Object.keys(H).map(Number).sort((a,b)=>a-b).map(h=>({k:String(h).padStart(2,'0')+':00',v:H[h].t/nd,s:' · '+(H[h].n/nd).toFixed(1)+' adisyon',h}));
+ const HL=Object.keys(H).map(Number).sort((a,b)=>a-b).map(h=>({k:String(h).padStart(2,'0')+':00',v:H[h].t/nd,s:' · '+(v=>v>=10?String(Math.round(v)):v.toFixed(1).replace('.',',').replace(',0',''))(H[h].n/nd)+' adisyon',h}));
  const topH=[...HL].sort((a,b)=>b.v-a.v).slice(0,3).map(x=>x.h);for(const x of HL)x.top=topH.includes(x.h);
  const blocks=[[7,11,'Sabah 07–11'],[11,14,'Öğle 11–14'],[14,17,'Öğleden sonra 14–17'],[17,20,'Akşam 17–20'],[20,24,'Gece 20–24']].map(([a,b,k])=>({k,v:HL.filter(x=>x.h>=a&&x.h<b).reduce((s,x)=>s+x.v,0)}));
  const tb=[...blocks].sort((a,b)=>b.v-a.v)[0];for(const x of blocks)x.top=x===tb&&x.v>0;
