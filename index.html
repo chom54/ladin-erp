@@ -4978,7 +4978,7 @@ function draw(){const L=locs.map((n,i)=>i).filter(ok);if(F.l==null||!L.includes(
    <div class="br"><span>Günde ort. ${qf(per)} ${esc(p.unit)}</span>${left!=null?`<span class="${left<7?'warn':''}">${left<0?'Stok eksi (sayım / mal kabul girilmemiş)':'Bu hızla '+Math.floor(left)+' gün yeter'}</span>`:''}${cost&&c?`<span class="cost146">Tutar ≈ ${tl(c)}</span>`:''}</div></div>
    <div class="big">${qf(u)} ${esc(p.unit)}<small>${pu(p,u)||'kullanıldı'}</small></div></div>
    ${op?`<div class="tw"><table><thead><tr><th>Tarih</th><th>Hareket</th><th>Miktar</th></tr></thead><tbody>${r.list.sort((a,b)=>a.d.localeCompare(b.d)).map(x=>`<tr><td>${dmy(x.d)}</td><td>${esc(x.k)}${x.note&&!/^Adisyo aktarımı/.test(x.note)?' · <small>'+esc(String(x.note).slice(0,40))+'</small>':''}</td><td>${x.q>0?'+':''}${qf(x.q)}</td></tr>`).join('')||'<tr><td colspan="3" class="hint">Bu tarihlerde hareket yok.</td></tr>'}</tbody></table></div>`:''}</div>`}
- sec.innerHTML=`<h2>Hammadde tüketimi</h2><p class="hint">Seçtiğin tarihler arasında her hammaddeden ne kadar kullanıldığı: satışla (reçeteden), fire ve sayım farkı dahil. Şişe, paket gibi alış birimiyle de gösterilir.</p>
+ sec.innerHTML=`<h2>Tüketim ve harcama</h2><p class="hint">Seçtiğin tarihler arasında her hammaddeden ne kadar kullanıldığı: satışla (reçeteden), fire ve sayım farkı dahil. Şişe, paket gibi alış birimiyle de gösterilir.</p>
  <div class="g"><label>Şube / depo<select id="tkl147">${L.map(i=>`<option value="${i}"${i===F.l?' selected':''}>${esc(short(locs[i]))}</option>`).join('')}</select></label><label>Başlangıç<input type="date" id="tka147" value="${F.a}"></label><label>Bitiş<input type="date" id="tkb147" value="${F.b}"></label></div>
  <div class="pr">${PRES().map(([n,a,b])=>`<button type="button" class="secondary${F.a===a&&F.b===b?' on':''}" data-a="${a}" data-b="${b}">${n}</button>`).join('')}</div>
  <div class="g"><label>Ara<input id="tkq147" value="${esc(F.q)}" placeholder="Örn. monin, püre, süt" autocomplete="off"></label><label>Kategori<select id="tkc147"><option value="">Hepsi</option>${cats.map(c=>`<option${c===F.cat?' selected':''}>${esc(c)}</option>`).join('')}</select></label></div>
@@ -8002,6 +8002,59 @@ for(const im of db.adisyo33?.imports||[])for(const r of im.rows||[])if(r.interna
 db.ad88map??={};db.ad88map['cikolata parcacikli cookie']=nc;for(const k of Object.keys(db.ad88map))if(db.ad88map[k]===ck)db.ad88map[k]=nc;
 if(L>=0){db.menuBranch31[L]??={};db.menuBranch31[L][nc]={...(db.menuBranch31[L][nc]||{}),price:285,active:true}}
 db.seed208=1;try{save()}catch(e){}
+})();
+
+</script>
+<script type="text/x-ladin67">
+(()=>{
+/* ===== Sürüm 216 · Tüketim raporunda: "En çok tutana göre" sıralama ve "Alım / harcama" görünümü
+   (her şey: hammadde, ambalaj, temizlik, hazır ürün… ne kadar alındı, kaç ₺, birim fiyat değişimi, en ucuz tedarikçi) ===== */
+const E=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const low=s=>String(s??'').trim().toLocaleLowerCase('tr-TR');
+const qf=x=>Number((+x||0).toFixed(2)).toLocaleString('tr-TR',{maximumFractionDigits:2});
+const tl=v=>(+v||0).toLocaleString('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:0});
+const tl2=v=>(+v||0).toLocaleString('tr-TR',{style:'currency',currency:'TRY',minimumFractionDigits:2,maximumFractionDigits:2});
+const iso=s=>{s=String(s??'').trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];m=s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''};
+const add=(d,k)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+k);return x.toLocaleDateString('sv-SE')};
+const can=k=>window.can146?can146(k):true;
+let view='use',byTL=false;
+const st=document.createElement('style');st.textContent=`#tv216{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}#tv216 button{margin:0;min-height:38px;padding:6px 14px;border:1px solid #cfdcd2;border-radius:20px;background:#fff;color:#173d29;font-weight:600}#tv216 button.on{background:#173d29;color:#fff}
+#al216 .it{border:1px solid #e2ebe4;border-radius:12px;background:#fff;padding:10px;margin:6px 0}#al216 .h{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}#al216 .big{font-size:17px;font-weight:800;color:#173d29;text-align:right}#al216 .big small{display:block;font-size:12px;font-weight:500;color:#5b6f61}
+#al216 .br{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:#48644f;margin-top:4px}#al216 .up{color:#b3261e;font-weight:700}#al216 .dn{color:#1d6b3a;font-weight:700}#al216 .tip{background:#fff6e0;color:#6b4a00;border-radius:8px;padding:4px 8px;font-size:12.5px;margin-top:6px}
+#al216 .cs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:8px 0}#al216 .cs div{background:#eef6f0;border-radius:10px;padding:8px}#al216 .cs b{display:block;font-size:16px;color:#173d29}`;document.head.append(st);
+function supName(m,docMap){if(m.party)return String(m.party);const t=docMap.get(String(m.note)+'|'+m.p);if(t){const c=(db.contacts||[]).find(x=>String(x.id)===String(t));if(c)return c.n}return ''}
+function purchases(l,a,b){const docMap=new Map();for(const t of db.trades||[])if(t.k==='Satın alma'&&t.l===l)docMap.set(String(t.doc)+'|'+t.p,t.cid);
+ const R={},hist={};const P=new Map(db.products.map(p=>[p.id,p]));const len=Math.round((new Date(b)-new Date(a))/864e5)+1,pa=add(a,-len),pb=add(a,-1),h0=add(b,-180);
+ for(const m of db.moves){if(m.l!==l||m.k!=='Satın alma'||!(+m.q>0))continue;const p=P.get(m.p);if(!p||p.cat==='Demirbaş')continue;const d=iso(m.date);if(!d)continue;const c=+m.cost||0,q=+m.q;
+  if(d>=a&&d<=b){const r=R[p.id]??={p,q:0,v:0,n:0,prevQ:0,prevV:0};r.q+=q;r.v+=q*c;r.n++}
+  if(d>=pa&&d<=pb&&c>0){const r=R[p.id]??={p,q:0,v:0,n:0,prevQ:0,prevV:0};r.prevQ+=q;r.prevV+=q*c}
+  if(d>=h0&&d<=b&&c>0){const s=supName(m,docMap)||'—';const H=(hist[p.id]??={})[s]??={min:Infinity,last:0,ld:''};H.min=Math.min(H.min,c);if(d>=H.ld){H.ld=d;H.last=c}}}
+ return {R:Object.values(R).filter(r=>r.q>0),hist}}
+function pu(p,q){const f=window.invoiceFactor29?invoiceFactor29(p.id):1,u=window.invoiceUnit29?invoiceUnit29(p.id):'';return f>1&&u&&u!==p.unit?qf(q/f)+' '+u:''}
+function upr(p,c){const f=window.invoiceFactor29?invoiceFactor29(p.id):1,u=window.invoiceUnit29?invoiceUnit29(p.id):'';return f>1&&u&&u!==p.unit?tl2(c*f)+' / '+u:tl2(c)+' / '+(p.unit||'')}
+function drawAlim(){const sec=E('tk147');let box=E('al216');if(!box){box=document.createElement('div');box.id='al216';E('tv216').after(box)}
+ const l=+E('tkl147').value,a=E('tka147').value,b=E('tkb147').value,q=low(E('tkq147')?.value),cat=E('tkc147')?.value||'';
+ const {R,hist}=purchases(l,a,b);let A=R.filter(r=>(!q||low(r.p.n).includes(q))&&(!cat||r.p.cat===cat)).sort((x,y)=>y.v-x.v);
+ const T=A.reduce((s,r)=>s+r.v,0),C={};for(const r of A){const c=r.p.cat||'Diğer';C[c]=(C[c]||0)+r.v}const CL=Object.entries(C).sort((x,y)=>y[1]-x[1]);
+ let save=0;const items=A.map(r=>{const p=r.p,avg=r.q?r.v/r.q:0,pavg=r.prevQ?r.prevV/r.prevQ:0,ch=pavg>0&&avg>0?(avg-pavg)/pavg*100:null;
+  const H=hist[p.id]||{},sups=Object.entries(H).filter(([s])=>s!=='—').sort((x,y)=>x[1].min-y[1].min),best=sups[0];let tip='';
+  if(best&&avg>0&&best[1].min<avg*0.97){const fark=(avg-best[1].min)*r.q;save+=fark;tip=`<div class="tip">💡 Son 6 ayda <b>${esc(best[0])}</b> ${upr(p,best[1].min)} vermiş. O fiyattan alınsaydı bu dönemde ~${tl(fark)} daha az ödenirdi.</div>`}
+  return `<div class="it"><div class="h"><div><b>${esc(p.n)}</b><div class="br"><span>${esc(p.cat||'Diğer')}</span><span>Ortalama fiyat <b>${avg?upr(p,avg):'—'}</b></span>${ch!=null&&Math.abs(ch)>=1?`<span class="${ch>0?'up':'dn'}">${ch>0?'▲':'▼'} %${Math.round(Math.abs(ch))} önceki döneme göre</span>`:''}${sups.length>1?`<span>${sups.length} tedarikçi</span>`:''}</div>${tip}</div><div class="big">${tl(r.v)}<small>${qf(r.q)} ${esc(p.unit||'')}${pu(p,r.q)?' · '+pu(p,r.q):''}</small></div></div></div>`}).join('');
+ box.innerHTML=`<p class="hint">Seçtiğin tarihlerde <b>alınan</b> her şey (hammadde, ambalaj, temizlik, hazır ürünler): mal kabul ve faturalardan. Tutarlar <b>KDV hariç</b>, en çok harcanan en üstte.</p>
+ <div class="cs"><div><small>Toplam alım</small><b>${tl(T)}</b></div>${save>0?`<div style="background:#fff6e0"><small>Daha ucuz tedarikçiyle tasarruf olabilirdi</small><b>~${tl(save)}</b></div>`:''}${CL.slice(0,4).map(([c,v])=>`<div><small>${esc(c)}</small><b>${tl(v)}</b><small>%${T?Math.round(v/T*100):0}</small></div>`).join('')}</div>
+ ${items||'<p class="hint">Bu tarihlerde alım yok. Mal kabul ya da fatura girildikçe burası dolar.</p>'}`}
+function bar(){const sec=E('tk147');if(!sec||sec.hidden)return;const h=sec.querySelector('h2');if(!h)return;
+ if(!E('tv216')){const w=document.createElement('div');w.id='tv216';w.innerHTML='<button type="button" data-v="use">📉 Kullanım (tüketim)</button><button type="button" data-v="buy">💸 Alım / harcama</button><label style="display:flex;align-items:center;gap:6px;font-weight:400;margin-left:4px"><input type="checkbox" id="tt216" style="width:auto;min-height:auto"> En çok tutana göre sırala</label>';
+  const anchor=E('tko147')?.closest('label')||h;anchor.after(w);for(const b of w.querySelectorAll('button'))b.onclick=()=>{view=b.dataset.v;apply()};const t=E('tt216');t.onchange=()=>{byTL=t.checked;if(!byTL){E('tkl147')?.dispatchEvent(new Event('change'));return}apply()}}
+ apply()}
+function apply(){const sec=E('tk147'),w=E('tv216');if(!sec||!w)return;for(const b of w.querySelectorAll('button'))b.classList.toggle('on',b.dataset.v===view);const t=E('tt216');if(t){t.checked=byTL;t.parentElement.style.display=view==='use'?'':'none'}
+ const mine=new Set([w,E('al216')]);let after=false;for(const el of [...sec.children]){if(el===w){after=true;continue}if(!after||mine.has(el))continue;if(el.matches('.it,.cat,.cost146')||(el.tagName==='P'&&/Sayım farkı|Dönem başı|Bu tarihlerde hareket/.test(el.textContent)))el.style.display=view==='use'?'':'none'}
+ if(view==='buy'){if(can('maliyet'))drawAlim();else{let box=E('al216');if(!box){box=document.createElement('div');box.id='al216';w.after(box)}box.innerHTML='<p class="hint">Alım tutarlarını görme yetkin yok.</p>'}}else E('al216')?.remove();
+ if(view==='use'&&byTL){const its=[...sec.querySelectorAll(':scope>.it')];if(!its.length)return;const val=it=>{const m=(it.querySelector('.cost146')?.textContent||'').replace(/[^\d]/g,'');return +m||0};
+  for(const c of sec.querySelectorAll(':scope>.cat'))c.style.display='none';const tail=its[its.length-1].nextSibling;its.sort((x,y)=>val(y)-val(x));for(const it of its)sec.insertBefore(it,tail)}}
+let tm=0;new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(()=>{try{const sec=E('tk147');if(sec&&!sec.hidden&&!E('tv216'))bar();else if(sec&&!sec.hidden&&view==='buy'&&!E('al216'))apply()}catch(e){console.error(e)}},60)}).observe(document.body,{childList:true,subtree:true});
+{const po=openTab;openTab=function(id){const r=po.apply(this,arguments);if(id==='tk147')setTimeout(bar,0);return r}}
 })();
 
 </script>
