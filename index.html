@@ -8338,7 +8338,17 @@ new MutationObserver(()=>{if(E('ad88')&&!E('bk227'))ui();if(E('adb88')&&!E('adb8
 /* ===== Sürüm 230 · Aktarım geçmişinde Sil: Adisyo aktarımı ve stoktan düşen malzemeler geri alınır; bir ayın bütün Adisyo kayıtlarını silme ===== */
 const E=id=>document.getElementById(id);
 const del=id=>{const x=(db.adisyo33?.imports||[]).find(i=>i.id===id);if(!x)return 0;db.moves=db.moves.filter(m=>m.note!=='Adisyo aktarımı: '+id);db.adisyo33.imports=db.adisyo33.imports.filter(i=>i.id!==id);if(db.adpay88)delete db.adpay88[x.l+'|'+x.date];return 1};
-function rows(){const tb=E('ad33history');if(!tb)return;for(const tr of tb.rows){if(tr.querySelector('.d230'))continue;const id=tr.cells[0]?.textContent.trim();if(!id||!(db.adisyo33?.imports||[]).some(i=>i.id===id))continue;const c=tr.insertCell(),b=document.createElement('button');b.type='button';b.className='d230 secondary';b.textContent='Sil';b.onclick=()=>{if(!confirm(id+' aktarımı silinsin mi? Stoktan düşen malzemeler geri eklenir, o günün nakit/kart kaydı da silinir.'))return;del(id);save();try{openTab('adisyo33')}catch(e){}};c.append(b)}
+let mine=false;const money=v=>(+v||0).toLocaleString('tr-TR',{style:'currency',currency:'TRY'});
+function rows(){const tb=E('ad33history');if(!tb||mine)return;mine=true;try{tb.replaceChildren();
+ const imp=(db.adisyo33?.imports||[]).map(x=>({id:x.id,l:+x.l,date:x.date,a:x.lines,q:x.qty,t:x.total,imp:1}));const have=new Set(imp.map(x=>x.l+'|'+x.date));
+ const pay=Object.entries(db.adpay88||{}).filter(([k])=>!have.has(k)).map(([k,v])=>{const [l,d]=k.split('|');return {id:'kasa-'+l+'-'+d,k,l:+l,date:d,a:'Sadece Ham',q:v.orders||0,t:(+v.cash||0)+(+v.card||0)+(+v.other||0),imp:0}});
+ const all=[...imp,...pay].sort((x,y)=>y.date.localeCompare(x.date)||x.l-y.l);
+ if(!all.length){const tr=tb.insertRow(),c=tr.insertCell();c.colSpan=7;c.textContent='Henüz Adisyo aktarımı yok.'}
+ for(const x of all.slice(0,150)){const tr=tb.insertRow();[x.id,locs[x.l]||x.l,x.date.split('-').reverse().join('.'),x.a,x.q,money(x.t)].forEach(v=>tr.insertCell().textContent=v);
+  const c=tr.insertCell(),b=document.createElement('button');b.type='button';b.className='d230 secondary';b.textContent='Sil';
+  b.onclick=()=>{if(!confirm((locs[x.l]||'')+' · '+x.date.split('-').reverse().join('.')+' Adisyo kaydı silinsin mi?'+(x.imp?' Stoktan düşen malzemeler geri eklenir.':'')))return;if(x.imp)del(x.id);else delete db.adpay88[x.k];save();rows()};c.append(b)}
+ if(all.length>150){const tr=tb.insertRow(),c=tr.insertCell();c.colSpan=7;c.textContent='… en yeni 150 kayıt gösteriliyor ('+all.length+' kayıt).'}
+ }finally{setTimeout(()=>{mine=false},0)}
  const th=tb.closest('table')?.tHead?.rows[0];if(th&&!th.querySelector('.h230')){const h=document.createElement('th');h.className='h230';th.append(h)}
  if(!E('bm230')){const w=document.createElement('div');w.id='bm230';w.style.cssText='display:flex;flex-wrap:wrap;gap:6px;align-items:end;margin:8px 0';
   w.innerHTML=`<label style="font-size:13px">Şube<select id="bml230">${locs.map((n,i)=>`<option value="${i}">${n}</option>`).join('')}</select></label><label style="font-size:13px">Ay<input type="month" id="bmm230"></label><button type="button" id="bmb230" class="secondary">Bu ayın Adisyo kayıtlarını sil</button>`;
@@ -8346,7 +8356,7 @@ function rows(){const tb=E('ad33history');if(!tb)return;for(const tr of tb.rows)
   E('bmb230').onclick=()=>{const l=+E('bml230').value,m=E('bmm230').value;if(!m)return;const ids=(db.adisyo33?.imports||[]).filter(i=>+i.l===l&&String(i.date).startsWith(m)).map(i=>i.id),pk=Object.keys(db.adpay88||{}).filter(k=>k.startsWith(l+'|'+m));
    if(!ids.length&&!pk.length){alert('Bu ay için Adisyo kaydı yok.');return}
    if(!confirm(locs[l]+' · '+m+': '+ids.length+' ürün aktarımı ve '+pk.length+' günlük nakit/kart kaydı silinsin mi? Stoktan düşenler geri eklenir.'))return;
-   ids.forEach(del);pk.forEach(k=>delete db.adpay88[k]);save();try{openTab('adisyo33')}catch(e){}}}}
+   ids.forEach(del);pk.forEach(k=>delete db.adpay88[k]);save();rows();alert('Silindi.')}}}
 const tb0=()=>E('ad33history');let ob=null;function hook(){const tb=tb0();if(!tb)return;rows();if(!ob){ob=new MutationObserver(()=>rows());ob.observe(tb,{childList:true})}}
 hook();const po=openTab;openTab=function(id){const r=po.apply(this,arguments);if(id==='adisyo33')setTimeout(hook,0);return r};
 })();
