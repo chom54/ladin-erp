@@ -2547,6 +2547,39 @@ function daysH(){if(f.l==='all')return `<details class="pd92"><summary><b>⏳ St
  L.sort((x,y)=>x.dd-y.dd);if(!L.length)return '';const S=L.slice(0,15);
  const q2=v=>Number((+v||0).toFixed(v<10?2:0)).toLocaleString('tr-TR');
  return `<details class="pd92"><summary><b>⏳ Stok kaç gün yeter</b><span>son ${span} günün satış hızına göre</span></summary><div class="tw"><table><thead><tr><th>Hammadde</th><th>Stok</th><th>Günde</th><th>Yeter</th></tr></thead><tbody>${S.map(x=>`<tr><td>${esc(x.n)}</td><td>${q2(x.st)} ${esc(x.u)}</td><td>${q2(x.per)} ${esc(x.u)}</td><td class="${x.dd<=3?'red':x.dd<=7?'':'ok'}">${x.st<=0?'<b class="red">bitti</b>':isFinite(x.dd)?Math.floor(x.dd)+' gün':'—'}</td></tr>`).join('')}</tbody></table></div><p class="hint">3 gün ve altı kırmızı. Stok rakamı mal kabul ve sayım girildikçe doğrulaşır.</p></details>`}
+/* Sürüm 217: başabaş noktası ve gider bütçesi (sadece sahip / finans yetkisi) */
+db.budget217??={};
+const canF=()=>window.can146?can146('finans'):true;
+const TAX217=/(^|\s)(kdv|gelir vergisi|kurumlar)/i;
+function fixedRows(l,m){let rows=db.regular46?.[l+'|'+m];if(!rows||!rows.length){const k=Object.keys(db.regular46||{}).filter(x=>x.startsWith(l+'|')&&x.split('|')[1]<m).sort().pop();rows=k?db.regular46[k]:[]}
+ const amt=r=>{const v=window.auto55?window.auto55(r,String(l),m):null;return v??nm(r.amount)};
+ return rows.filter(r=>String(r.name||'').trim()).map(r=>({r,v:amt(r),on:db.excl102?.[r.name]===undefined?!(r.cid100!=null)&&!TAX217.test(r.name||''):!db.excl102[r.name]}))}
+function fixedOf(l,m){const rows=fixedRows(l,m),ex=(db.extra45||[]).filter(x=>String(x.l)===String(l)&&String(x.date).startsWith(m)).reduce((a,x)=>a+nm(x.amount),0),exOn=db.excl102?.['__extra']===undefined?true:!db.excl102['__extra'];
+ return rows.filter(x=>x.on).reduce((a,x)=>a+x.v,0)+(exOn?ex:0)}
+function bepH(){if(!canF())return '';const t=isoD(new Date()),m=t.slice(0,7),m1=m+'-01',dim=new Date(+m.slice(0,4),+m.slice(5),0).getDate(),dd=+t.slice(8);
+ const ls=f.l==='all'?cafes().map(([i])=>i):[+f.l],F=ls.reduce((s,l)=>s+fixedOf(l,m),0);if(!F)return `<details class="pd92"><summary><b>⚖️ Başabaş noktası</b><span>sabit gider girilmemiş</span></summary><p class="hint" style="padding:6px 2px">Finans → Aylık giderler'e kira, elektrik, maaş gibi sabit giderler girilince hesaplanır.</p></details>`;
+ const S=stats(m1,t),v=S.ciro>0&&S.cost>0?S.cost/S.ciro:null,cm=1/1.10-(v||0);const B=cm>0?F/cm:null;
+ /* kâra geçiş günü: her günün katkısı (KDV hariç ciro − hammadde) birikerek sabit gideri geçtiği gün */
+ let cum=0,cross=null;const P=pays().filter(x=>x.d>=m1&&x.d<=t);const byD={};for(const p of P)byD[p.d]=(byD[p.d]||0)+nm(p.cash)+nm(p.card)+nm(p.other);
+ for(const d of Object.keys(byD).sort()){cum+=byD[d]*cm;if(cross==null&&cum>=F)cross=d}
+ const pace=S.days?S.ciro/S.days:0,need=B?B/dim:null,pct=B?Math.min(999,S.ciro/B*100):0,eta=!cross&&pace>0&&B?Math.ceil((B-S.ciro)/pace):null;
+ return `<details class="pd92" open><summary><b>⚖️ Başabaş noktası</b><span>${m.slice(5)}. ay</span></summary>
+ <div class="sm" style="margin-top:6px"><div><small>Sabit giderler (bu ay)</small><b>${tl(F)}</b><small class="hint">kira, maaş, fatura… (gider payına dahil olanlar)</small></div>
+ <div><small>Masrafları çıkarmak için gereken ciro</small><b>${B?tl(B):'—'}</b><small class="hint">${need?'günde ~'+tl(need)+' (KDV dahil)':''}</small></div>
+ <div><small>Durum</small><b class="${cross?'ok':''}">${cross?'Kârdasın ✓':'%'+Math.round(pct)}</b><small class="hint">${cross?day(cross)+' itibarıyla masraflar çıktı':eta!=null?(eta<=dim-dd?'bu tempoyla ~'+eta+' gün sonra kâra geçer':'bu tempoyla bu ay masraflar çıkmıyor'):''}</small></div>
+ ${pace&&need?`<div><small>Şu anki günlük ortalama</small><b class="${pace>=need?'ok':'red'}">${tl(pace)}</b><small class="hint">${pace>=need?'gerekenin üstünde':'gerekenin '+tl(need-pace)+' altında'}</small></div>`:''}</div>
+ ${v==null?'<p class="hint">Hammadde maliyeti henüz bilinmediği için hesap sadece KDV düşülerek yapıldı; alış fiyatları girilince daha doğru olur.</p>':`<p class="hint">Hammadde maliyeti, bu ayki satışlara göre ciroya oranla %${Math.round(v*100)} alındı.</p>`}</details>`}
+function budH(){if(!canF())return '';if(f.l==='all')return `<details class="pd92"><summary><b>📒 Gider bütçesi</b><span>şube seç</span></summary><p class="hint" style="padding:6px 2px">Bütçe şube şube tutulur. Yukarıdan bir şube seç.</p></details>`;
+ const l=+f.l,t=isoD(new Date()),m=t.slice(0,7),dim=new Date(+m.slice(0,4),+m.slice(5),0).getDate(),dd=+t.slice(8),B=db.budget217[l]??={};
+ const G=fixedRows(l,m).map(x=>({k:'g:'+x.r.name,n:x.r.name,v:x.v,fix:true}));
+ const A={};for(const mv of db.moves){if(mv.l!==l||mv.k!=='Satın alma'||!(+mv.q>0))continue;const d=isoM(mv.date);if(!d||d.slice(0,7)!==m)continue;const p=db.products.find(x=>x.id===mv.p);if(!p||p.cat==='Demirbaş')continue;const c=p.cat||'Diğer';A[c]=(A[c]||0)+nm(mv.q)*nm(mv.cost)}
+ const cats=[...new Set([...Object.keys(A),...db.products.filter(p=>!p.archived&&p.cat&&p.cat!=='Demirbaş').map(p=>p.cat)])].sort((a,b)=>a.localeCompare(b,'tr'));
+ const AL=cats.map(c=>({k:'a:'+c,n:c+' (alım)',v:A[c]||0,fix:false}));const ALL=[...G,...AL],set=ALL.filter(x=>+B[x.k]>0);
+ const row=x=>{const b=+B[x.k],pr=x.fix?x.v:(dd?x.v/dd*dim:x.v),pc=b?x.v/b*100:0,over=x.v>b,warn=!over&&pr>b;return `<div class="br92${over?' top':''}"><span class="lb" title="${esc(x.n)}">${esc(x.n)}</span><span class="bw"><i style="width:${Math.min(100,pc)}%;background:${over?'#b3261e':warn?'#c0832b':'#1f5a35'}"></i></span><span class="vl">${tl(x.v)} <small>/ ${tl(b)}${over?' · <b class="red">aştı</b>':warn?' · <b style="color:#9a5b00">ay sonu ~'+tl(pr)+'</b>':''}</small></span></div>`};
+ return `<details class="pd92" open><summary><b>📒 Gider bütçesi</b><span>${set.length?set.filter(x=>x.v>+B[x.k]).length+' kalem aştı':'bütçe girilmemiş'}</span></summary>
+ ${set.length?`<div class="bc92">${set.map(row).join('')}</div><p class="hint">Kırmızı: bütçe aşıldı. Turuncu: bu tempoyla ay sonunda aşacak (alımlarda). Alım tutarları KDV hariç.</p>`:'<p class="hint" style="padding:4px 2px">Aşağıdan kalemlere aylık bütçe yaz; her ay aynı bütçe geçerli olur.</p>'}
+ <details style="margin-top:6px"><summary style="cursor:pointer;font-weight:600">✏️ Bütçeleri düzenle</summary><div class="tw"><table><tbody>${ALL.map(x=>`<tr><td>${esc(x.n)}<br><small class="hint">bu ay ${tl(x.v)}</small></td><td><input type="number" min="0" step="100" inputmode="numeric" data-bk="${esc(x.k)}" value="${+B[x.k]>0?+B[x.k]:''}" placeholder="Bütçe ₺" style="width:110px;min-height:34px"></td></tr>`).join('')}</tbody></table></div></details></details>`}
+function bindB(){for(const i of wrap.querySelectorAll('input[data-bk]'))i.onchange=()=>{const l=+f.l,B=db.budget217[l]??={},v=nm(i.value);if(v>0)B[i.dataset.bk]=v;else delete B[i.dataset.bk];save();const op=[...wrap.querySelectorAll('details')].map(d=>d.open);draw();[...wrap.querySelectorAll('details')].forEach((d,k)=>{if(op[k]!=null)d.open=op[k]})}}
 /* Sürüm 212: kâr, ciro ve menü analizi (KDV %10 varsayılır; maliyeti eksik ürünler kâr listelerine girmez) */
 function prof(list){if(!list.length)return '';const P=list.map(o=>({...o,net:o.t/1.10,k:o.t/1.10-o.c,ok:o.c>0})),K=P.filter(o=>o.ok&&o.q>0);
  const mg=o=>o.net>0?o.k/o.net*100:0,pc=v=>'%'+Math.round(v).toLocaleString('tr-TR'),miss=P.filter(o=>!o.ok).length;
@@ -2584,12 +2617,12 @@ function dCmp(){const R=cmpRanges(),r=R[cp],C=stats(r.a,r.b),Pv=stats(r.pa,r.pb)
  ${!C.days&&!Pv.days?'<p class="hint">Bu dönem için yüklenmiş Adisyo raporu yok.</p>':`
  <div class="sm">${card('Ciro (KDV dahil)',C.ciro,Pv.ciro)}${noCost?'<div><small>Hammadde maliyeti</small><b>—</b><small class="hint">reçete ya da alış fiyatı eksik</small></div>':card('Hammadde maliyeti',C.cost,Pv.cost)+card('Brüt kâr (KDV hariç)',C.kar,Pv.kar)}${card('Satılan ürün',C.qty,Pv.qty,false)}${C.orders||Pv.orders?card('Adisyon',C.orders,Pv.orders,false):''}${C.orders?`<div><small>Ortalama adisyon</small><b>${tl(C.ciro/C.orders)}</b>${Pv.orders?pctH(C.ciro/C.orders,Pv.ciro/Pv.orders):''}</div>`:''}</div>
  ${F?`<div class="card"><b>${esc(r.full[0])}</b><span>Ciro ${tl(F.ciro)}${F.cost>0?` · Maliyet ${tl(F.cost)} · Brüt kâr ${tl(F.kar)}`:''} · ${Number(F.qty).toLocaleString('tr-TR')} ürün</span></div>`:''}
- ${forecast()}${leakH(r,C,Pv)}${trend(C,Pv)}${zam()}${verim(r.a,r.b)}${branchesH(r)}${daysH()}
+ ${forecast()}${bepH()}${budH()}${leakH(r,C,Pv)}${trend(C,Pv)}${zam()}${verim(r.a,r.b)}${branchesH(r)}${daysH()}
  <details class="pd92" open><summary><b>🔝 En çok satanlar</b><span>adet · ciro</span></summary><div class="bc92">${top.length?rows(top,top[0].q):'<p class="hint">Satış yok.</p>'}</div></details>
  <details class="pd92" open><summary><b>🔻 En az satanlar</b><span>satılanlar içinde</span></summary><div class="bc92">${lw.length?rows(lw,top[0]?.q||1):'<p class="hint">Satış yok.</p>'}</div></details>
  <details class="pd92"><summary><b>⛔ Hiç satılmayanlar</b><span>${zero.length} ürün · menüde açık</span></summary><p class="hint" style="padding:6px 2px">${zero.length?zero.map(esc).join(', '):'Menüdeki her ürün en az bir kez satılmış.'}</p></details>
  ${prof(list)}`}`;
- for(const b of wrap.querySelectorAll('[data-cp]'))b.onclick=()=>{cp=b.dataset.cp;draw()};bindX()}
+ for(const b of wrap.querySelectorAll('[data-cp]'))b.onclick=()=>{cp=b.dataset.cp;draw()};bindX();bindB()}
 function draw(){const fn={day:dDay,cmp:dCmp,prod:dProd,an:dAn,ik:dIk,ip:dIp}[tab];if(fn)fn();bind()}
 
 /* ---- Günlük özet ---- */
