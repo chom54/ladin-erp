@@ -8294,22 +8294,22 @@ function bday(dv,hv){let y,mo,da,hh=null;if(typeof dv==='number'){const ms=Math.
  const hs=String(hv??'').match(/(\d{1,2}):\d{2}/);if(hs)hh=+hs[1];else if(typeof hv==='number'&&hv<1)hh=Math.floor(hv*24);
  const t=new Date(Date.UTC(y,mo-1,da));if(hh!=null&&hh<7)t.setUTCDate(t.getUTCDate()-1);return t.toISOString().slice(0,10)}
 const cell=v=>{const s=String(v??'');return /[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-async function splitHam(fs){const out=[],info=[];for(const f of fs){let rows;try{rows=await xrows(f)}catch(e){out.push(f);continue}
+async function splitHam(fs){const out=[],info=[],rests=new Set();for(const f of fs){let rows;try{rows=await xrows(f)}catch(e){out.push(f);continue}
  {const ci=rows.findIndex(r=>{const h=(r||[]).map(hn);return h.includes('urunadi')&&h.includes('siparistarihi')&&h.includes('urunmiktari')});
   if(ci>=0){const H=rows[ci].map(hn),I=k=>H.indexOf(k),iN=I('urunadi'),iQ=I('urunmiktari'),iT=I('uruntutari'),iC=I('urunkategorisi'),iD=I('siparistarihi'),iH=I('siparissaati'),iB=I('subeadi'),iS=I('siparisdurumu');
    const nmv=v=>{if(typeof v==='number')return v;let t=String(v??'').trim();if(!t||t==='NULL')return 0;if(/,\d+$/.test(t))t=t.replace(/\./g,'').replace(',','.');return +t||0};
-   const by={};let rest='';for(const r of rows.slice(ci+1)){if(!r||!String(r[iN]??'').trim()||String(r[iN]).trim()==='NULL')continue;if(iS>=0&&/a[cç][ıi]k/i.test(String(r[iS])))continue;const d=bday(r[iD],iH>=0?r[iH]:null);if(!d)continue;rest=rest||String(r[iB]??'').trim();
+   const by={};let rest='';for(const r of rows.slice(ci+1)){if(!r||!String(r[iN]??'').trim()||String(r[iN]).trim()==='NULL')continue;if(iS>=0&&/a[cç][ıi]k/i.test(String(r[iS])))continue;const d=bday(r[iD],iH>=0?r[iH]:null);if(!d)continue;rest=rest||String(r[iB]??'').trim();if(rest)rests.add(rest);
     const k=String(r[iN]).trim().replace(/\s+/g,' '),day=by[d]??={},x=day[k]??={q:0,t:0,c:iC>=0?String(r[iC]??''):''};x.q+=nmv(r[iQ]);x.t+=iT>=0?nmv(r[iT]):0}
    const days=Object.keys(by).sort();for(const d of days){const lines=['Restaurant Adı;Ürün;Kategori Adı;Adet;Birim Fiyat;Toplam Tutar',...Object.entries(by[d]).map(([n,x])=>[rest,n,x.c,String(x.q),x.q?String(Math.round(x.t/x.q*100)/100):'0',String(Math.round(x.t*100)/100)].map(cell).join(';'))];
     out.push(new File([lines.join('\n')],'Urun_'+d.slice(8)+'_'+d.slice(5,7)+'_'+d.slice(0,4)+'.csv',{type:'text/csv'}))}
    info.push('ürün çıkış raporu '+days.length+' güne bölündü');continue}}
  const hi=rows.findIndex(r=>(r||[]).some(c=>hn(c)==='adisyoorderno'));if(hi<0){out.push(f);continue}
- const H=rows[hi].map(hn),iD=H.indexOf('insertdate'),iH=H.indexOf('inserthours');if(iD<0){out.push(f);continue}
+ const H=rows[hi].map(hn),iD=H.indexOf('insertdate'),iH=H.indexOf('inserthours'),iBr=H.indexOf('branchname');if(iBr>=0)for(const r of rows.slice(hi+1,hi+50)){const v=String(r?.[iBr]??'').trim();if(v)rests.add(v)}if(iD<0){out.push(f);continue}
  const by={};for(const r of rows.slice(hi+1)){if(!r||!r.some(c=>String(c??'').trim()))continue;const d=bday(r[iD],iH>=0?r[iH]:null);if(!d)continue;(by[d]??=[]).push(r)}
  const days=Object.keys(by);if(days.length<=1){out.push(f);continue}
  for(const d of days.sort()){const txt=[rows[hi],...by[d]].map(r=>Array.from({length:Math.max(rows[hi].length,r.length)},(_,i)=>cell(r[i])).join(';')).join('\n');out.push(new File([txt],'Ham_'+d.slice(8)+'_'+d.slice(5,7)+'_'+d.slice(0,4)+'.csv',{type:'text/csv'}))}
- info.push(days.length+' güne bölündü')}return {out,info}}
-async function plan(fs0){E('bkm227').textContent='Raporlar okunuyor…';let fs=fs0;try{fs=(await splitHam(fs0)).out}catch(e){console.error(e)}const g={},nod=[];for(const f of fs){const d=fdate(f.name);if(d)(g[d]??=[]).push(f);else nod.push(f)}
+ info.push(days.length+' güne bölündü')}return {out,info,rests:[...rests]}}
+async function plan(fs0,pre){E('bkm227').textContent='Raporlar okunuyor…';let fs=fs0;if(pre)fs=pre;else try{fs=(await splitHam(fs0)).out}catch(e){console.error(e)}const g={},nod=[];for(const f of fs){const d=fdate(f.name);if(d)(g[d]??=[]).push(f);else nod.push(f)}
  const m=E('bkm227');if(!nod.length)return run(g);
  m.innerHTML=`<p class="red" style="margin:4px 0">${nod.length} dosyanın adında tarih yok. Her birinin gününü seç (bütün ayın Ürün Satış raporuysa ayın son gününü seç):</p>`+nod.map((f,i)=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px"><span style="flex:1;word-break:break-all">${esc(f.name)}</span><input type="date" data-i="${i}" style="width:auto"></label>`).join('')+`<button type="button" id="bks227">Başlat</button>`;
  E('bks227').onclick=()=>{const ins=[...m.querySelectorAll('input[data-i]')];if(ins.some(x=>!x.value)){alert('Her dosyanın gününü seç.');return}ins.forEach(x=>(g[x.value]??=[]).push(nod[+x.dataset.i]));run(g)}}
@@ -8320,8 +8320,15 @@ async function run(g){if(busy)return;busy=true;const L=+E('bkl227').value,days=O
  finally{busy=false}
  try{openTab('adisyo33')}catch(e){}
  setTimeout(()=>{const mm=E('bkm227');if(mm)mm.innerHTML=`<p class="ok" style="margin:4px 0">✓ ${ok.length} gün kaydedildi${ok.length?': '+ok.map(dmy).join(', '):''}.</p>`+(bad.length?`<p class="red" style="margin:4px 0">Kaydedilmeyen ${bad.length} gün: ${bad.map(dmy).join(', ')}. Bu günleri tek tek yükle.</p>`:'')},300)}
-ui();const po=openTab;openTab=function(id){const r=po.apply(this,arguments);if(id==='adisyo33')setTimeout(ui,0);return r};
-new MutationObserver(()=>{if(E('ad88')&&!E('bk227'))ui()}).observe(document.body,{childList:true,subtree:false});
+function mainBtn(){const b=E('adb88');if(!b||b.dataset.v231)return;b.dataset.v231=1;let inp=E('adx231');if(!inp){inp=document.createElement('input');inp.type='file';inp.id='adx231';inp.accept='.xlsx,.csv';inp.multiple=true;inp.hidden=true;document.body.append(inp)}
+ b.addEventListener('click',ev=>{if(busy)return;ev.stopImmediatePropagation();ev.preventDefault();inp.click()},true);
+ inp.onchange=async()=>{const fs=[...inp.files];inp.value='';if(!fs.length)return;let sp=null;try{sp=await splitHam(fs)}catch(e){console.error(e)}
+  const days=new Set((sp?.out||fs).map(f=>fdate(f.name)).filter(Boolean));
+  if(sp&&days.size>1){ui();const nr=x=>String(x||'').toLocaleLowerCase('tr');const r=(sp.rests||[])[0];if(r){const w=nr(r).split(/\s+/).filter(x=>x.length>3&&x!=='ladin');const i=locs.findIndex(n=>w.some(x=>nr(n).includes(x)));if(i>=0&&E('bkl227'))E('bkl227').value=String(i)}
+   E('bk227')?.scrollIntoView({behavior:'smooth',block:'center'});plan(fs,sp.out);return}
+  const dt=new DataTransfer();fs.forEach(f=>dt.items.add(f));const src=E('adf88');src.files=dt.files;src.dispatchEvent(new Event('change',{bubbles:true}))}}
+ui();mainBtn();const po=openTab;openTab=function(id){const r=po.apply(this,arguments);if(id==='adisyo33')setTimeout(()=>{ui();mainBtn()},0);return r};
+new MutationObserver(()=>{if(E('ad88')&&!E('bk227'))ui();if(E('adb88')&&!E('adb88').dataset.v231)mainBtn()}).observe(document.body,{childList:true,subtree:false});
 })();
 </script>
 
