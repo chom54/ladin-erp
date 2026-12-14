@@ -2618,6 +2618,24 @@ window.weekCard218=()=>weekCard();function weekCard(){if(!canF())return;const ho
  E('wks218').onclick=async()=>{try{if(navigator.share){await navigator.share({text:W.txt});return}}catch(e){return}window.open('https://wa.me/?text='+encodeURIComponent(W.txt),'_blank')};
  E('wkx218').onclick=()=>{db.wkSeen218=key;save();box.remove()}}
 {let busy2=false;const chk=()=>{try{const h=E('dash55')||E('dashboard');if(h&&!h.hidden&&!E('wk218'))weekCard()}catch(e){}};new MutationObserver(()=>{if(busy2)return;busy2=true;setTimeout(()=>{busy2=false;chk()},400)}).observe(document.body,{childList:true,subtree:true});{const po=openTab;openTab=function(id){const r=po.apply(this,arguments);if(id==='dashboard')setTimeout(chk,200);return r}}setTimeout(chk,1500)}
+/* Sürüm 219: kampanya takibi — kampanya dönemi, aynı uzunlukta önceki dönemle karşılaştırılır */
+db.camp219??=[];
+function campH(){const ed=canF(),C=db.camp219.filter(c=>f.l==='all'||c.l==='all'||String(c.l)===f.l).sort((a,b)=>b.a.localeCompare(a.a));const t=isoD(new Date());
+ const res=c=>{const b=c.b<t?c.b:t;if(b<c.a)return '<p class="hint">Henüz başlamadı.</p>';const len=Math.round((new Date(b)-new Date(c.a))/864e5)+1,pa=addD(c.a,-len),pb=addD(c.a,-1);const fl=f.l;f.l=String(c.l);let K,P;try{K=stats(c.a,b);P=stats(pa,pb)}finally{f.l=fl}
+  const rows=c.items.map(n=>{const k=K.agg[n]||{q:0,t:0,c:0},p=P.agg[n]||{q:0,t:0,c:0};return {n,k,p}});const sq=x=>x.reduce((s,r)=>s+r,0);
+  const kq=sq(rows.map(r=>r.k.q)),pq=sq(rows.map(r=>r.p.q)),kt=sq(rows.map(r=>r.k.t)),pt=sq(rows.map(r=>r.p.t)),kk=sq(rows.map(r=>r.k.t/1.10-r.k.c)),pk=sq(rows.map(r=>r.p.t/1.10-r.p.c)),hasC=rows.some(r=>r.k.c>0);
+  const verdict=pq>0||kq>0?(kt>pt?`✅ Kampanya ürünlerinin cirosu önceki ${len} güne göre ${tl(kt-pt)} arttı`:`⚠️ Kampanya ürünlerinin cirosu önceki ${len} güne göre ${tl(pt-kt)} düştü`)+(hasC?`, kâr ${kk>=pk?'+':''}${tl(kk-pk)}.`:'.'):'Veri yok.';
+  return `<p class="hint">${day(c.a)} – ${day(b)}${c.b>t?' (sürüyor)':''} · önceki ${len} günle (${day(pa)} – ${day(pb)}) karşılaştırıldı.</p><b style="display:block;margin:4px 0">${verdict}</b>
+  <div class="tw"><table><thead><tr><th>Ürün</th><th>Önce</th><th>Kampanya</th><th>Değişim</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.n)}</td><td>${qf(r.p.q)}</td><td>${qf(r.k.q)}</td><td>${pctH(r.k.q,r.p.q)}</td></tr>`).join('')}<tr class="t"><td>Toplam ciro</td><td>${tl(pt)}</td><td>${tl(kt)}</td><td>${pctH(kt,pt)}</td></tr><tr><td>Bütün satışlar (ciro)</td><td>${tl(P.ciro)}</td><td>${tl(K.ciro)}</td><td>${pctH(K.ciro,P.ciro)}</td></tr></tbody></table></div>`};
+ const names=(db.menuProducts23||[]).filter(n=>{const ls=f.l==='all'?cafes().map(([i])=>i):[+f.l];return ls.some(l=>db.menuBranch31?.[l]?.[n]?.active!==false)}).sort((a,b)=>a.localeCompare(b,'tr'));
+ return `<details class="pd92"><summary><b>🎯 Kampanyalar</b><span>${C.length?C.length+' kampanya':'kampanya yok'}</span></summary>
+ ${C.map(c=>`<div class="card" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(c.name)} <small class="hint">${c.l==='all'?'bütün kafeler':esc(short(locs[+c.l]))}</small></b>${ed?`<button type="button" class="secondary" data-cx="${c.id}" style="margin:0;min-height:30px;padding:2px 10px">Sil</button>`:''}</div>${res(c)}</div>`).join('')}
+ ${ed?`<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:600">＋ Yeni kampanya</summary><div class="g" style="margin-top:6px"><label>Kampanya adı<input id="cn219" placeholder="Ör. Latte + tatlı kombo"></label><label>Başlangıç<input type="date" id="ca219" value="${t}"></label><label>Bitiş<input type="date" id="cb219" value="${addD(t,13)}"></label></div>
+ <label>Kampanyadaki ürünler <small class="hint">(birden fazla seçebilirsin)</small><select id="ci219" multiple size="7">${names.map(n=>`<option>${esc(n)}</option>`).join('')}</select></label><p class="hint">Şube: ${f.l==='all'?'bütün kafeler':esc(short(locs[+f.l]))} (yukarıdan değiştirilebilir)</p><button type="button" id="cs219">Kampanyayı kaydet</button><span id="cm219" class="hint"></span></details>`:''}</details>`}
+function bindK(){for(const b of wrap.querySelectorAll('[data-cx]'))b.onclick=()=>{if(!confirm('Kampanya silinsin mi?'))return;db.camp219=db.camp219.filter(c=>c.id!==b.dataset.cx);save();draw()};
+ const s=E('cs219');if(s)s.onclick=()=>{const n=E('cn219').value.trim(),a=E('ca219').value,b=E('cb219').value,items=[...E('ci219').selectedOptions].map(o=>o.value);
+  if(!n||!a||!b||b<a||!items.length){E('cm219').textContent=' Ad, tarihler ve en az bir ürün gerekli.';return}
+  db.camp219.push({id:'K'+Date.now(),name:n,l:f.l,a,b,items});save();draw();const d=[...wrap.querySelectorAll('details')].find(x=>/Kampanyalar/.test(x.querySelector('summary')?.textContent||''));if(d)d.open=true}}
 /* Sürüm 212: kâr, ciro ve menü analizi (KDV %10 varsayılır; maliyeti eksik ürünler kâr listelerine girmez) */
 function prof(list){if(!list.length)return '';const P=list.map(o=>({...o,net:o.t/1.10,k:o.t/1.10-o.c,ok:o.c>0})),K=P.filter(o=>o.ok&&o.q>0);
  const mg=o=>o.net>0?o.k/o.net*100:0,pc=v=>'%'+Math.round(v).toLocaleString('tr-TR'),miss=P.filter(o=>!o.ok).length;
@@ -2655,12 +2673,12 @@ function dCmp(){const R=cmpRanges(),r=R[cp],C=stats(r.a,r.b),Pv=stats(r.pa,r.pb)
  ${!C.days&&!Pv.days?'<p class="hint">Bu dönem için yüklenmiş Adisyo raporu yok.</p>':`
  <div class="sm">${card('Ciro (KDV dahil)',C.ciro,Pv.ciro)}${noCost?'<div><small>Hammadde maliyeti</small><b>—</b><small class="hint">reçete ya da alış fiyatı eksik</small></div>':card('Hammadde maliyeti',C.cost,Pv.cost)+card('Brüt kâr (KDV hariç)',C.kar,Pv.kar)}${card('Satılan ürün',C.qty,Pv.qty,false)}${C.orders||Pv.orders?card('Adisyon',C.orders,Pv.orders,false):''}${C.orders?`<div><small>Ortalama adisyon</small><b>${tl(C.ciro/C.orders)}</b>${Pv.orders?pctH(C.ciro/C.orders,Pv.ciro/Pv.orders):''}</div>`:''}</div>
  ${F?`<div class="card"><b>${esc(r.full[0])}</b><span>Ciro ${tl(F.ciro)}${F.cost>0?` · Maliyet ${tl(F.cost)} · Brüt kâr ${tl(F.kar)}`:''} · ${Number(F.qty).toLocaleString('tr-TR')} ürün</span></div>`:''}
- ${yearH(r,C)}${forecast()}${bepH()}${budH()}${kdvH()}${cashH()}${leakH(r,C,Pv)}${trend(C,Pv)}${zam()}${verim(r.a,r.b)}${branchesH(r)}${daysH()}
+ ${yearH(r,C)}${forecast()}${bepH()}${budH()}${kdvH()}${cashH()}${leakH(r,C,Pv)}${campH()}${trend(C,Pv)}${zam()}${verim(r.a,r.b)}${branchesH(r)}${daysH()}
  <details class="pd92" open><summary><b>🔝 En çok satanlar</b><span>adet · ciro</span></summary><div class="bc92">${top.length?rows(top,top[0].q):'<p class="hint">Satış yok.</p>'}</div></details>
  <details class="pd92" open><summary><b>🔻 En az satanlar</b><span>satılanlar içinde</span></summary><div class="bc92">${lw.length?rows(lw,top[0]?.q||1):'<p class="hint">Satış yok.</p>'}</div></details>
  <details class="pd92"><summary><b>⛔ Hiç satılmayanlar</b><span>${zero.length} ürün · menüde açık</span></summary><p class="hint" style="padding:6px 2px">${zero.length?zero.map(esc).join(', '):'Menüdeki her ürün en az bir kez satılmış.'}</p></details>
  ${prof(list)}`}`;
- for(const b of wrap.querySelectorAll('[data-cp]'))b.onclick=()=>{cp=b.dataset.cp;draw()};bindX();bindB();bindC()}
+ for(const b of wrap.querySelectorAll('[data-cp]'))b.onclick=()=>{cp=b.dataset.cp;draw()};bindX();bindB();bindC();bindK()}
 function draw(){const fn={day:dDay,cmp:dCmp,prod:dProd,an:dAn,ik:dIk,ip:dIp}[tab];if(fn)fn();bind()}
 
 /* ---- Günlük özet ---- */
@@ -8127,6 +8145,39 @@ function apply(){const sec=E('tk147'),w=E('tv216');if(!sec||!w)return;for(const 
   for(const c of sec.querySelectorAll(':scope>.cat'))c.style.display='none';const tail=its[its.length-1].nextSibling;its.sort((x,y)=>val(y)-val(x));for(const it of its)sec.insertBefore(it,tail)}}
 let tm=0;new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(()=>{try{const sec=E('tk147');if(sec&&!sec.hidden&&!E('tv216'))bar();else if(sec&&!sec.hidden&&view==='buy'&&!E('al216'))apply()}catch(e){console.error(e)}},60)}).observe(document.body,{childList:true,subtree:true});
 {const po=openTab;openTab=function(id){const r=po.apply(this,arguments);if(id==='tk147')setTimeout(bar,0);return r}}
+})();
+
+</script>
+<script type="text/x-ladin67">
+(()=>{
+/* ===== Sürüm 219 · Basılı menü: şubenin açık ürünleri güncel fiyatlarıyla, kategori kategori (PDF / yazdır) ===== */
+const E=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isProd=i=>window.isProduction?isProduction(i):/üretim|depo/i.test(locs[i]);
+const me=()=>window.user146?user146():null;
+const okL=l=>!me()||me().locs==='all'||me().locs.includes(l);
+const ORDER=['Espresso Bazlı Kahveler','Espresso Special Bar','Ice Espresso Bar','Demleme Kahveler','Türk Kahveleri','Frappe','Tatlılar','Sıcak İçecekler','Soğuk İçecekler','Soğuk Special','Frozen ve Milkshake','Bitki Çayları','Kahvaltı','Kruvasan Çeşitleri','Tost Çeşitleri','Sandviç Çeşitleri','Salatalar','Bowl Çeşitleri','Ekstralar'];
+const pr=v=>Number(v).toLocaleString('tr-TR',{maximumFractionDigits:2})+' ₺';
+function build(l,withEx){const B=db.menuBranch31?.[l]||{},G={};
+ for(const n of db.menuProducts23||[]){const x=B[n];if(x?.active===false||!(+x?.price>0))continue;const c=db.menuCats22?.[n]||'Diğer';if(!withEx&&c==='Ekstralar')continue;if(/^ikram /i.test(String(n).toLocaleLowerCase('tr')))continue;(G[c]??=[]).push([n,+x.price])}
+ const cats=Object.keys(G).sort((a,b)=>{const i=ORDER.indexOf(a),j=ORDER.indexOf(b);return (i<0?99:i)-(j<0?99:j)||a.localeCompare(b,'tr')});
+ const sec=cats.map(c=>`<section><h2>${esc(c.toLocaleUpperCase('tr'))}</h2>${G[c].map(([n,p])=>`<div class="r"><span>${esc(String(n).toLocaleUpperCase('tr'))}</span><i></i><b>${pr(p)}</b></div>`).join('')}</section>`).join('');
+ const name=String(locs[l]||'').replace(/^.*· /,'');
+ return `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>${esc(name)} menü</title><style>
+ @page{size:A4;margin:10mm}body{font-family:'Montserrat','Segoe UI',Arial,sans-serif;color:#5b4524;margin:0;background:#fff}
+ .fr{border:10px solid #c3dcc0;padding:14px 18px}h1{text-align:center;margin:0 auto 4px;background:#c3dcc0;color:#6b4f22;letter-spacing:.5em;font-size:30px;padding:6px 24px;width:max-content}
+ .sub{text-align:center;color:#6c8a6a;font-size:12px;margin-bottom:12px;letter-spacing:.08em}.cols{column-count:2;column-gap:26px}
+ section{break-inside:avoid;margin:0 0 12px}h2{color:#7fa47c;font-size:15px;letter-spacing:.04em;margin:0 0 4px}
+ .r{display:flex;align-items:baseline;gap:4px;font-size:11.5px;line-height:1.55}.r span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.r i{flex:1;border-bottom:1.5px dotted #b9a98c;transform:translateY(-3px)}.r b{white-space:nowrap;font-style:italic}
+ .ft{text-align:center;font-size:10px;color:#8a9a88;margin-top:8px}</style></head><body><div class="fr"><h1>MENÜ</h1><div class="sub">${esc(name.toLocaleUpperCase('tr'))}</div><div class="cols">${sec}</div><div class="ft">Fiyatlarımıza KDV dahildir.</div></div></body></html>`}
+function bar(){const sec=E('cafemenu22');if(!sec||sec.hidden||E('mp219'))return;const h=sec.querySelector('.hub80')||sec.querySelector('h2');if(!h)return;
+ const L=locs.map((n,i)=>i).filter(i=>!isProd(i)&&okL(i));if(!L.length)return;
+ const w=document.createElement('div');w.id='mp219';w.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0';
+ w.innerHTML=`<select id="mpl219" style="width:auto">${L.map(i=>`<option value="${i}">${esc(String(locs[i]).replace(/^.*· /,''))}</option>`).join('')}</select><label style="display:flex;align-items:center;gap:6px;font-weight:400"><input type="checkbox" id="mpe219" style="width:auto;min-height:auto"> Ekstraları da göster</label><button type="button" id="mpb219" class="secondary" style="margin:0">🖨 Basılı menü (PDF)</button>`;
+ h.after(w);E('mpb219').onclick=()=>{const html=build(+E('mpl219').value,E('mpe219').checked);if(window.preview128)preview128(html,'Menü');else{const x=window.open('','_blank');if(x){x.document.write(html);x.document.close()}}}}
+new MutationObserver(()=>{try{bar()}catch(e){}}).observe(document.body,{childList:true,subtree:true});
+{const po=openTab;openTab=function(id){const r=po.apply(this,arguments);if(id==='cafemenu22')setTimeout(bar,0);return r}}
+window.menuHtml219=build;
 })();
 
 </script>
