@@ -2453,7 +2453,7 @@ const st=document.createElement('style');st.textContent=`#adt92{display:flex;gap
 #adw92 .pr92{display:flex;gap:6px;flex-wrap:wrap}#adw92 .pr92 button{margin:0;min-height:36px;padding:6px 10px;background:#edf5ee;color:#1f5a35;border:1px solid #cfe0d4}#adw92 .pr92 button.on{background:#1f5a35;color:#fff}#adw92 details.pd92{border:1px solid #dce5de;border-radius:10px;padding:6px 8px;background:#fff}#adw92 details.pd92>summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;padding:4px 0;flex-wrap:wrap}#adw92 details.pd92>summary span{color:#48644f;font-size:13px}#adw92 tr.op{cursor:pointer}#adw92 tr.sub>td{background:#f7faf8;padding:4px 4px 8px 18px}#adw92 tr.sub table{font-size:12px}
 #adw92 .red{color:#a3261b;font-weight:700}#adw92 .ok{color:#1d6b3a}#adw92 .hint{color:#48644f;font-size:14px;margin:0}#adw92 tr.t td{font-weight:700;background:#f4f8f5}#adw92 .card{border:1px solid #dce5de;border-radius:10px;padding:8px 10px;background:#fff;display:grid;gap:2px}`;document.head.append(st);
 
-const TABS=[['up','Yükle'],['day','Özet'],['prod','Ürün satışları'],['an','Yoğun gün ve saatler'],['ik','İkram ve indirim'],['ip','İptaller']];
+const TABS=[['up','Yükle'],['day','Özet'],['cmp','Karşılaştırma'],['prod','Ürün satışları'],['an','Yoğun gün ve saatler'],['ik','İkram ve indirim'],['ip','İptaller']];
 const bar=document.createElement('div');bar.id='adt92';bar.innerHTML=TABS.map(([k,n])=>'<button type="button" data-k="'+k+'">'+n+'</button>').join('');
 const wrap=document.createElement('div');wrap.id='adw92';
 const h2=sec.querySelector('h2');h2.after(bar);bar.after(wrap);
@@ -2473,7 +2473,40 @@ const okL=l=>f.l==='all'||String(l)===f.l;
 const pays=()=>Object.entries(db.adpay88).map(([k,v])=>{const [l,d]=k.split('|');return {l:+l,d,...v}}).filter(x=>okL(x.l));
 const imps=()=>(db.adisyo33.imports||[]).filter(x=>okL(x.l));
 
-function draw(){const fn={day:dDay,prod:dProd,an:dAn,ik:dIk,ip:dIp}[tab];if(fn)fn();bind()}
+/* ---- Sürüm 211 · Karşılaştırma: bugün / bu hafta / bu ay, öncekiyle; en çok ve en az satanlar ---- */
+let cp='w';
+const isoD=d=>d.toLocaleDateString('sv-SE'),addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return isoD(d)};
+const monD=s=>{const d=new Date(s+'T12:00:00');return addD(s,-(d.getDay()+6)%7)};
+function cmpRanges(){const t=isoD(new Date()),dd=+t.slice(8),m1=t.slice(0,8)+'01';
+ const pm1=(()=>{const x=new Date(m1+'T12:00:00');x.setMonth(x.getMonth()-1);return isoD(x)})(),pmEnd=addD(m1,-1),pmTo=(()=>{const c=pm1.slice(0,8)+String(dd).padStart(2,'0');return c>pmEnd?pmEnd:c})();
+ const w1=monD(t),n=Math.round((new Date(t)-new Date(w1))/864e5);
+ return {d:{t:'Bugün',a:t,b:t,pa:addD(t,-7),pb:addD(t,-7),pt:'geçen haftanın aynı günü',full:null},
+  w:{t:'Bu hafta',a:w1,b:t,pa:addD(w1,-7),pb:addD(w1,-7+n),pt:'geçen haftanın aynı günlerine göre',full:['Geçen hafta tamamı',addD(w1,-7),addD(w1,-1)]},
+  m:{t:'Bu ay',a:m1,b:t,pa:pm1,pb:pmTo,pt:'geçen ayın aynı günlerine göre',full:['Geçen ay tamamı',pm1,pmEnd]}}}
+function stats(a,b){const P=pays().filter(x=>x.d>=a&&x.d<=b),I=imps().filter(x=>x.date>=a&&x.date<=b);
+ let ciro=P.reduce((s,p)=>s+nm(p.cash)+nm(p.card)+nm(p.other),0),orders=P.reduce((s,p)=>s+nm(p.orders),0);
+ const agg={};let qty=0,cost=0,lineT=0;for(const x of I)for(const r of x.rows||[]){const n=r.internal;if(!n||n==='__skip')continue;const q=nm(r.qty),t=nm(r.total);const o=agg[n]??={n,q:0,t:0};o.q+=q;o.t+=t;qty+=q;lineT+=t;try{cost+=q*rcost(x.l,n)}catch(e){}}
+ if(!P.length)ciro=lineT;return {ciro,orders,qty,cost,kar:ciro/1.10-cost,agg,days:new Set([...P.map(x=>x.d),...I.map(x=>x.date)]).size}}
+const pctH=(c,p)=>{if(!(p>0))return '<small class="hint">önceki dönem verisi yok</small>';const v=(c-p)/p*100,up=v>=0;if(Math.abs(v)<0.05)return '<small class="hint">= aynı</small>';return `<small class="${up?'ok':'red'}">${up?'▲':'▼'} %${Math.abs(v).toLocaleString('tr-TR',{maximumFractionDigits:1})}</small>`};
+function dCmp(){const R=cmpRanges(),r=R[cp],C=stats(r.a,r.b),Pv=stats(r.pa,r.pb),F=r.full?stats(r.full[1],r.full[2]):null;
+ const act=n=>{const ls=f.l==='all'?cafes().map(([i])=>i):[+f.l];return ls.some(l=>db.menuBranch31?.[l]?.[n]?.active!==false)};
+ const list=Object.values(C.agg).sort((x,y)=>y.q-x.q||y.t-x.t),top=list.slice(0,10),sold=new Set(list.map(o=>o.n));
+ const lw=[...list].filter(o=>o.q>0).sort((x,y)=>x.q-y.q||x.t-y.t).slice(0,10);
+ const zero=(db.menuProducts23||[]).filter(n=>!sold.has(n)&&act(n)&&!/^ekstra |^ikram |dilim limon|sıkma limon/.test(String(n).toLocaleLowerCase('tr')));
+ const card=(k,c,p,money=true)=>`<div><small>${k}</small><b>${money?tl(c):Number(c||0).toLocaleString('tr-TR')}</b>${pctH(c,p)}${p>0?`<small class="hint">önce: ${money?tl(p):Number(p||0).toLocaleString('tr-TR')}</small>`:''}</div>`;
+ const noCost=!(C.cost>0);
+ const rows=(L,max)=>L.map((o,i)=>`<div class="br92${i<3&&max?' top':''}"><span class="lb" title="${esc(o.n)}">${esc(o.n)}</span><span class="bw"><i style="width:${max?Math.max(3,o.q/max*100):3}%"></i></span><span class="vl">${qf(o.q)} <small>· ${tl(o.t)}</small></span></div>`).join('');
+ wrap.innerHTML=`<div class="g">${locSel()}</div>
+ <div class="pr92">${[['d','Bugün'],['w','Bu hafta'],['m','Bu ay']].map(([k,n])=>`<button type="button" class="secondary${cp===k?' on':''}" data-cp="${k}">${n}</button>`).join('')}</div>
+ <p class="hint"><b>${esc(r.t)}</b> (${day(r.a)}${r.a!==r.b?' – '+day(r.b):''}), ${esc(r.pt)} (${day(r.pa)}${r.pa!==r.pb?' – '+day(r.pb):''}).</p>
+ ${!C.days&&!Pv.days?'<p class="hint">Bu dönem için yüklenmiş Adisyo raporu yok.</p>':`
+ <div class="sm">${card('Ciro (KDV dahil)',C.ciro,Pv.ciro)}${noCost?'<div><small>Hammadde maliyeti</small><b>—</b><small class="hint">reçete ya da alış fiyatı eksik</small></div>':card('Hammadde maliyeti',C.cost,Pv.cost)+card('Brüt kâr (KDV hariç)',C.kar,Pv.kar)}${card('Satılan ürün',C.qty,Pv.qty,false)}${C.orders||Pv.orders?card('Adisyon',C.orders,Pv.orders,false):''}${C.orders?`<div><small>Ortalama adisyon</small><b>${tl(C.ciro/C.orders)}</b>${Pv.orders?pctH(C.ciro/C.orders,Pv.ciro/Pv.orders):''}</div>`:''}</div>
+ ${F?`<div class="card"><b>${esc(r.full[0])}</b><span>Ciro ${tl(F.ciro)}${F.cost>0?` · Maliyet ${tl(F.cost)} · Brüt kâr ${tl(F.kar)}`:''} · ${Number(F.qty).toLocaleString('tr-TR')} ürün</span></div>`:''}
+ <details class="pd92" open><summary><b>🔝 En çok satanlar</b><span>adet · ciro</span></summary><div class="bc92">${top.length?rows(top,top[0].q):'<p class="hint">Satış yok.</p>'}</div></details>
+ <details class="pd92" open><summary><b>🔻 En az satanlar</b><span>satılanlar içinde</span></summary><div class="bc92">${lw.length?rows(lw,top[0]?.q||1):'<p class="hint">Satış yok.</p>'}</div></details>
+ <details class="pd92"><summary><b>⛔ Hiç satılmayanlar</b><span>${zero.length} ürün · menüde açık</span></summary><p class="hint" style="padding:6px 2px">${zero.length?zero.map(esc).join(', '):'Menüdeki her ürün en az bir kez satılmış.'}</p></details>`}`;
+ for(const b of wrap.querySelectorAll('[data-cp]'))b.onclick=()=>{cp=b.dataset.cp;draw()}}
+function draw(){const fn={day:dDay,cmp:dCmp,prod:dProd,an:dAn,ik:dIk,ip:dIp}[tab];if(fn)fn();bind()}
 
 /* ---- Günlük özet ---- */
 function dDay(){const P=pays().filter(x=>x.d>=f.a&&x.d<=f.b),I=imps().filter(x=>x.date>=f.a&&x.date<=f.b);
