@@ -8270,22 +8270,42 @@ db.seed225=1;try{save()}catch(e){}
    her gün sırayla kaydedilir; eşleşmeyen ürün çıkan günde durup sorar, sonra kaldığı yerden devam eder ===== */
 const E=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fdate=n=>{const m=String(n).match(/(\d{1,2})[_.\-](\d{1,2})[_.\-](\d{4})/)||null;if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');const y=String(n).match(/(\d{4})[_.\-](\d{1,2})[_.\-](\d{1,2})/);return y?y[1]+'-'+y[2].padStart(2,'0')+'-'+y[3].padStart(2,'0'):''};
+const fdate=n=>{const all=[...String(n).matchAll(/(\d{1,2})[_.\-](\d{1,2})[_.\-](\d{4})/g)];const m=all[all.length-1];if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');const y=String(n).match(/(\d{4})[_.\-](\d{1,2})[_.\-](\d{1,2})/);return y?y[1]+'-'+y[2].padStart(2,'0')+'-'+y[3].padStart(2,'0'):''};
 const dmy=d=>d.split('-').reverse().join('.');
 const cafes=()=>locs.map((n,i)=>[i,n]).filter(([,n])=>!/üretim|depo|ada ars|yusuf/i.test(n));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let busy=false;
 function ui(){const box=E('ad88');if(!box||E('bk227'))return;const act=box.querySelector(':scope>.act');if(!act)return;
  const d=document.createElement('div');d.id='bk227';d.style.cssText='margin-top:10px;padding:10px;border:1px dashed #9fb8a6;border-radius:12px;display:grid;gap:8px';
- d.innerHTML=`<b style="font-size:14px">📅 Birden çok günü yükle</b><p class="hint" style="margin:0">Geçmiş günler için: bütün günlerin Ürün Satış ve Ham Satış raporlarını birlikte seç. Sistem dosya adındaki tarihe göre günlere ayırır, her günü ayrı kaydeder. Eşleşmeyen ürün çıkarsa o günde durup sorar, sonra devam eder.</p>
+ d.innerHTML=`<b style="font-size:14px">📅 Birden çok günü yükle</b><p class="hint" style="margin:0">Geçmiş günler için. İki yol: <b>1)</b> Adisyo'dan bütün ayı tek seferde indir (Ürün Satış + Ham Satış, ör. 1–30 Kasım): Ham Satış raporu kendiliğinden günlere bölünür, günlük nakit/kart her güne ayrı yazılır; Ürün Satış ise ayın toplamı olarak son güne yazılır (stok ve aylık rakamlar doğru çıkar). <b>2)</b> Ya da günlük raporları hep birlikte seç, her gün ayrı kaydedilir. Eşleşmeyen ürün çıkarsa o günde durup sorar, sonra devam eder.</p>
  <label>Şube<select id="bkl227">${cafes().map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join('')}</select></label>
  <div class="act"><button type="button" id="bkb227">Raporları seç</button><input type="file" id="bkf227" accept=".xlsx,.csv" multiple hidden></div><div id="bkm227" class="hint" role="status"></div>`;
  act.after(d);E('bkb227').onclick=()=>{if(!busy)E('bkf227').click()};E('bkf227').onchange=()=>{const fs=[...E('bkf227').files];E('bkf227').value='';if(fs.length)plan(fs)}}
-function plan(fs){const g={},nod=[];for(const f of fs){const d=fdate(f.name);if(d)(g[d]??=[]).push(f);else nod.push(f)}
+let zp=null;const zip=()=>window.JSZip?Promise.resolve(window.JSZip):zp??=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=()=>res(window.JSZip);sc.onerror=()=>{zp=null;rej(Error('Excel okuyucu yüklenemedi, internet bağlantısını kontrol et.'))};document.head.append(sc)});
+const colN=r=>{let n=0;for(const ch of String(r).replace(/\d+/g,''))n=n*26+ch.charCodeAt(0)-64;return n-1};
+async function xrows(f){if(/\.csv$/i.test(f.name)){const t=(await f.text()).replace(/^﻿/,''),first=t.split(/\r?\n/,1)[0],sep=(first.match(/;/g)||[]).length>=(first.match(/,/g)||[]).length?';':',';const a=[];let row=[],v='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(c==='"'){if(q&&t[i+1]==='"'){v+='"';i++}else q=!q}else if(!q&&c===sep){row.push(v);v=''}else if(!q&&(c==='\n'||c==='\r')){if(c==='\r'&&t[i+1]==='\n')i++;row.push(v);a.push(row);row=[];v=''}else v+=c}row.push(v);a.push(row);return a}
+ const Z=await zip(),z=await Z.loadAsync(f),X=t=>new DOMParser().parseFromString(t,'application/xml');let ss=[];const sf=z.file('xl/sharedStrings.xml');if(sf){const d=X(await sf.async('string'));ss=[...d.getElementsByTagName('si')].map(si=>[...si.getElementsByTagName('t')].map(t=>t.textContent).join(''))}
+ let path='xl/worksheets/sheet1.xml';if(!z.file(path))path=Object.keys(z.files).find(k=>/^xl\/worksheets\/[^/]+\.xml$/.test(k));const d=X(await z.file(path).async('string')),rows=[];
+ for(const r of d.getElementsByTagName('row')){const a=[];for(const c of r.getElementsByTagName('c')){const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0]?.textContent??'';a[colN(c.getAttribute('r'))]=t==='s'?ss[+v]??'':t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):(t==='str'||t==='b'||t==='e')?v:(v===''?'':Number(v))}rows.push(a)}return rows}
+const hn=v=>String(v??'').toLocaleLowerCase('tr').replace(/ı/g,'i').replace(/[^a-z0-9]/g,'');
+const p2=n=>String(n).padStart(2,'0');
+function bday(dv,hv){let y,mo,da,hh=null;if(typeof dv==='number'){const ms=Math.round((dv-25569)*864e5),t=new Date(ms);y=t.getUTCFullYear();mo=t.getUTCMonth()+1;da=t.getUTCDate();if(dv%1)hh=t.getUTCHours()}
+ else{const s=String(dv||'');let m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m){y=+m[1];mo=+m[2];da=+m[3]}else if(m=s.match(/(\d{1,2})[./](\d{1,2})[./](\d{4})/)){y=+m[3];mo=+m[2];da=+m[1]}else return '';const h=s.match(/(\d{1,2}):\d{2}/);if(h)hh=+h[1]}
+ const hs=String(hv??'').match(/(\d{1,2}):\d{2}/);if(hs)hh=+hs[1];else if(typeof hv==='number'&&hv<1)hh=Math.floor(hv*24);
+ const t=new Date(Date.UTC(y,mo-1,da));if(hh!=null&&hh<7)t.setUTCDate(t.getUTCDate()-1);return t.toISOString().slice(0,10)}
+const cell=v=>{const s=String(v??'');return /[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+async function splitHam(fs){const out=[],info=[];for(const f of fs){let rows;try{rows=await xrows(f)}catch(e){out.push(f);continue}
+ const hi=rows.findIndex(r=>(r||[]).some(c=>hn(c)==='adisyoorderno'));if(hi<0){out.push(f);continue}
+ const H=rows[hi].map(hn),iD=H.indexOf('insertdate'),iH=H.indexOf('inserthours');if(iD<0){out.push(f);continue}
+ const by={};for(const r of rows.slice(hi+1)){if(!r||!r.some(c=>String(c??'').trim()))continue;const d=bday(r[iD],iH>=0?r[iH]:null);if(!d)continue;(by[d]??=[]).push(r)}
+ const days=Object.keys(by);if(days.length<=1){out.push(f);continue}
+ for(const d of days.sort()){const txt=[rows[hi],...by[d]].map(r=>Array.from({length:Math.max(rows[hi].length,r.length)},(_,i)=>cell(r[i])).join(';')).join('\n');out.push(new File([txt],'Ham_'+d.slice(8)+'_'+d.slice(5,7)+'_'+d.slice(0,4)+'.csv',{type:'text/csv'}))}
+ info.push(days.length+' güne bölündü')}return {out,info}}
+async function plan(fs0){E('bkm227').textContent='Raporlar okunuyor…';let fs=fs0;try{fs=(await splitHam(fs0)).out}catch(e){console.error(e)}const g={},nod=[];for(const f of fs){const d=fdate(f.name);if(d)(g[d]??=[]).push(f);else nod.push(f)}
  const m=E('bkm227');if(!nod.length)return run(g);
- m.innerHTML=`<p class="red" style="margin:4px 0">${nod.length} dosyanın adında tarih yok. Her birinin gününü seç:</p>`+nod.map((f,i)=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px"><span style="flex:1;word-break:break-all">${esc(f.name)}</span><input type="date" data-i="${i}" style="width:auto"></label>`).join('')+`<button type="button" id="bks227">Başlat</button>`;
+ m.innerHTML=`<p class="red" style="margin:4px 0">${nod.length} dosyanın adında tarih yok. Her birinin gününü seç (bütün ayın Ürün Satış raporuysa ayın son gününü seç):</p>`+nod.map((f,i)=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px"><span style="flex:1;word-break:break-all">${esc(f.name)}</span><input type="date" data-i="${i}" style="width:auto"></label>`).join('')+`<button type="button" id="bks227">Başlat</button>`;
  E('bks227').onclick=()=>{const ins=[...m.querySelectorAll('input[data-i]')];if(ins.some(x=>!x.value)){alert('Her dosyanın gününü seç.');return}ins.forEach(x=>(g[x.value]??=[]).push(nod[+x.dataset.i]));run(g)}}
-function one(files,L,d){return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}};const n0=(db.adisyo33?.imports||[]).length;
+function one(files,L,d){return new Promise(res=>{let done=false;const p0=JSON.stringify(db.adpay88?.[L+'|'+d]||null),n00=(db.adisyo33?.imports||[]).length;const fin=v=>{if(v!=='ok'&&JSON.stringify(db.adpay88?.[L+'|'+d]||null)!==p0)v='ok';if(!done){done=true;res(v)}};const n0=n00;
  const dt=new DataTransfer();files.forEach(f=>dt.items.add(f));Promise.resolve().then(()=>window.adImport157(dt.files,L,d,()=>fin((db.adisyo33?.imports||[]).length>n0?'ok':'skip'))).then(async()=>{await sleep(400);if(!E('gm177'))fin((db.adisyo33?.imports||[]).length>n0?'ok':'err')}).catch(e=>{console.error(e);fin('err')})})}
 async function run(g){if(busy)return;busy=true;const L=+E('bkl227').value,days=Object.keys(g).sort(),m=E('bkm227'),ok=[],bad=[];
  try{for(const [k,d] of days.entries()){m.textContent=`${k+1}/${days.length} · ${dmy(d)} yükleniyor…`;const r=await one(g[d],L,d);(r==='ok'?ok:bad).push(d);await sleep(250)}}
