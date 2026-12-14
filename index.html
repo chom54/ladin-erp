@@ -8316,11 +8316,13 @@ async function plan(fs0,pre){E('bkm227').textContent='Raporlar okunuyor…';let 
  E('bks227').onclick=()=>{const ins=[...m.querySelectorAll('input[data-i]')];if(ins.some(x=>!x.value)){alert('Her dosyanın gününü seç.');return}ins.forEach(x=>(g[x.value]??=[]).push(nod[+x.dataset.i]));run(g)}}
 function one(files,L,d){return new Promise(res=>{let done=false;const p0=JSON.stringify(db.adpay88?.[L+'|'+d]||null),n00=(db.adisyo33?.imports||[]).length;const fin=v=>{if(v!=='ok'&&JSON.stringify(db.adpay88?.[L+'|'+d]||null)!==p0)v='ok';if(!done){done=true;res(v)}};const n0=n00;
  const dt=new DataTransfer();files.forEach(f=>dt.items.add(f));Promise.resolve().then(()=>window.adImport157(dt.files,L,d,()=>fin((db.adisyo33?.imports||[]).length>n0?'ok':'skip'))).then(async()=>{await sleep(400);if(!E('gm177'))fin((db.adisyo33?.imports||[]).length>n0?'ok':'err')}).catch(e=>{console.error(e);fin('err')})})}
-async function run(g){if(busy)return;busy=true;const L=+E('bkl227').value,days=Object.keys(g).sort(),m=E('bkm227'),ok=[],bad=[];
+async function run(g){if(busy)return;busy=true;const L=+E('bkl227').value,m=E('bkm227'),ok=[],bad=[],skip=[];let days=Object.keys(g).sort();
+ {const cnt={};days.forEach(d=>cnt[d.slice(0,7)]=(cnt[d.slice(0,7)]||0)+1);const main=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]?.[0];
+  days=days.filter(d=>{if(d.slice(0,7)===main)return true;const has=(db.adisyo33?.imports||[]).some(x=>+x.l===L&&x.date===d)||!!db.adpay88?.[L+'|'+d];if(has){skip.push(d);return false}return true})}
  try{for(const [k,d] of days.entries()){m.textContent=`${k+1}/${days.length} · ${dmy(d)} yükleniyor…`;const r=await one(g[d],L,d);(r==='ok'?ok:bad).push(d);await sleep(250)}}
  finally{busy=false}
  try{openTab('adisyo33')}catch(e){}
- setTimeout(()=>{const mm=E('bkm227');if(mm)mm.innerHTML=`<p class="ok" style="margin:4px 0">✓ ${ok.length} gün kaydedildi${ok.length?': '+ok.map(dmy).join(', '):''}.</p>`+(bad.length?`<p class="red" style="margin:4px 0">Kaydedilmeyen ${bad.length} gün: ${bad.map(dmy).join(', ')}. Bu günleri tek tek yükle.</p>`:'')},300)}
+ setTimeout(()=>{const mm=E('bkm227');if(mm)mm.innerHTML=`<p class="ok" style="margin:4px 0">✓ ${ok.length} gün kaydedildi${ok.length?': '+ok.map(dmy).join(', '):''}.</p>`+(bad.length?`<p class="red" style="margin:4px 0">Kaydedilmeyen ${bad.length} gün: ${bad.map(dmy).join(', ')}. Bu günleri tek tek yükle.</p>`:'')+(skip.length?`<p class="hint" style="margin:4px 0">Atlanan: ${skip.map(dmy).join(', ')} (gece 07:00'den önceki satışlar önceki güne aittir; o gün zaten yüklü olduğu için üzerine yazılmadı).</p>`:'')},300)}
 function mainBtn(){const b=E('adb88');if(!b||b.dataset.v231)return;b.dataset.v231=1;let inp=E('adx231');if(!inp){inp=document.createElement('input');inp.type='file';inp.id='adx231';inp.accept='.xlsx,.csv';inp.multiple=true;inp.hidden=true;document.body.append(inp)}
  b.addEventListener('click',ev=>{if(busy)return;ev.stopImmediatePropagation();ev.preventDefault();inp.click()},true);
  inp.onchange=async()=>{const fs=[...inp.files];inp.value='';if(!fs.length)return;let sp=null;try{sp=await splitHam(fs)}catch(e){console.error(e)}
