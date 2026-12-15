@@ -72,76 +72,63 @@ Deno.serve(async (req) => {
       : { "x-restaurant-key": key };
 
     // iş günü: o gün 07:00 → ertesi gün 07:00 (Türkiye saati)
+    // Adisyo: CompletedOrders 40 saniyede 1 kez çağrılabilir. Bu yüzden her çağrıda TEK sayfa çekilir,
+    // sayfalar arasındaki bekleme uygulamada yapılır.
     const from = Date.parse(date + "T07:00:00+03:00"), to = from + 24 * 3600e3;
-    const start = new Date(from - 3 * 3600e3).toISOString().slice(0, 19).replace("T", " "); // 3 saat pay
-    const orders: Any[] = [];
-    let page = 1, pages = 1;
-    do {
-      const u = `${BASE}/CompletedOrders?page=${page}&startDate=${encodeURIComponent(start)}&includeCancelled=false`;
-      const a = await fetch(u, { headers });
-      const j: Any = await a.json().catch(() => ({}));
-      if (!a.ok) return out({ error: "adisyo", status: a.status, message: String(j?.message || j?.Message || "") }, 502);
-      for (const o of j.orders || []) orders.push(o);
-      pages = Math.max(1, n(j.pageCount) || Math.ceil(n(j.totalCount) / 100) || 1);
-      page++;
-    } while (page <= pages && page <= 60);
-
-    const day = orders.filter((o) => {
-      const t = toMs(o.insertDate);
-      return t >= from && t < to && !/iptal|cancel/.test(String(o.status || "").toLocaleLowerCase("tr"));
-    });
-
-    // sipariş özeti (Ham Satış gibi) ve ürün toplamları (Ürün bazlı satış gibi)
-    const ham = day.map((o) => {
+    const page = Math.max(1, Math.floor(n(body?.page)) || 1);
+    const start = new Date(from).toISOString().slice(0, 19).replace("T", " ");
+    const u = `${BASE}/CompletedOrders?page=${page}&startDate=${encodeURIComponent(start)}&includeCancelled=false`;
+    const a = await fetch(u, { headers });
+    const j: Any = await a.json().catch(() => ({}));
+    const msg = String(j?.message || j?.Message || "");
+    if (!a.ok || (j?.status && n(j.status) !== 100 && !Array.isArray(j?.orders))) {
+      if (/limit/i.test(msg)) return out({ error: "rate", message: msg }, 429);
+      return out({ error: "adisyo", status: a.status, message: msg }, 502);
+    }
+    const list: Any[] = j.orders || [];
+    const pageCount = Math.max(1, n(j.pageCount) || Math.ceil(n(j.totalCount) / 100) || 1);
+    const orders = list.map((o) => {
+      const ms = toMs(o.insertDate);
       let ikram = 0;
       const pays: { name: string; amount: number }[] = [];
       for (const p of o.payments || []) {
-        const nm = String(p.paymentName || "").trim(), a = n(p.amount);
-        if (nm.toLocaleLowerCase("tr").includes("ikram")) ikram += a; // "İkram" ödeme tipi ciro değil, indirim sayılır
-        else if (a) pays.push({ name: nm, amount: a });
+        const nm = String(p.paymentName || "").trim(), am = n(p.amount);
+        if (nm.toLocaleLowerCase("tr").includes("ikram")) ikram += am;
+        else if (am) pays.push({ name: nm, amount: am });
       }
-      const pdisc = (o.products || []).reduce((s: number, p: Any) => s + n(p.discountAmount), 0);
+      const pdisc = (o.products || []).reduce((t: number, p: Any) => t + n(p.discountAmount), 0);
       const cust = typeof o.customer === "string" ? o.customer : [o.customer?.name, o.customer?.surname].filter(Boolean).join(" ");
+      const prods = (o.products || []).filter((p: Any) => !p.cancelReason && !p.parentId);
+      const lines: Any[] = [];
+      for (const p of prods) {
+        const q = n(p.quantity);
+        lines.push({ name: String(p.productName || "").trim(), cat: String(p.groupName || ""), q, total: n(p.totalAmount), unit: n(p.unitPrice), disc: n(p.discountAmount) });
+        for (const f of p.features || []) lines.push({ name: String(f.featureName || f.featureProductName || "").trim(), cat: "Seçenek", q, total: n(f.additionalPrice) * q, unit: n(f.additionalPrice), disc: 0 });
+      }
       return {
+        ms,
+        cancel: /iptal|cancel/.test(String(o.status || "").toLocaleLowerCase("tr")),
         o: String(o.orderNumber || o.id || ""),
-        tot: pays.reduce((s, p) => s + p.amount, 0),
+        tot: pays.reduce((t, p) => t + p.amount, 0),
         disc: (n(o.discountAmount) || pdisc) + ikram,
-        h: hhmm(toMs(o.insertDate)),
+        h: hhmm(ms),
         c: hhmm(toMs(o.updateDate)),
         ch: /take|gel|paket|delivery/i.test(String(o.orderType || "")) ? "Gel Al" : "Masa",
         note: [o.orderNote, o.waiterName ? "Kullanıcı: " + o.waiterName : "", cust ? "Müşteri: " + cust : "", o.tableName ? "Masa: " + o.tableName : ""]
           .map((x) => String(x || "").trim()).filter(Boolean).join(" · "),
         pays,
-        // adisyondaki ürünler giriliş sırasıyla (laktozsuz süt gibi eklerin hangi içeceğe ait olduğunu bulmak için)
-        items: (o.products || [])
-          .filter((p: Any) => !p.cancelReason && !p.parentId)
+        items: prods
           .map((p: Any, i: number) => ({ p, i, t: toMs(p.insertDate) }))
-          .sort((a: Any, b: Any) => (isFinite(a.t) && isFinite(b.t) && a.t !== b.t ? a.t - b.t : a.i - b.i))
+          .sort((x: Any, y: Any) => (isFinite(x.t) && isFinite(y.t) && x.t !== y.t ? x.t - y.t : x.i - y.i))
           .flatMap(({ p }: Any) => [
             { n: String(p.productName || "").trim(), q: n(p.quantity) || 1 },
             ...(p.features || []).map((f: Any) => ({ n: String(f.featureName || f.featureProductName || "").trim(), q: n(p.quantity) || 1 })),
           ]),
+        lines,
       };
     });
-    const prod = new Map<string, Any>();
-    const addLine = (name: string, cat: string, q: number, total: number, unit: number, disc: number) => {
-      name = String(name || "").replace(/\s+/g, " ").trim();
-      if (!name || !q) return;
-      const k = name.toLocaleLowerCase("tr");
-      const x = prod.get(k) || { name, cat, q: 0, total: 0, unit: 0, disc: 0 };
-      x.q += q; x.total += total; x.disc += disc; x.unit = x.unit || unit;
-      prod.set(k, x);
-    };
-    for (const o of day)
-      for (const p of o.products || []) {
-        if (p.cancelReason || p.parentId) continue; // iptal edilen satır ve menü içindeki alt ürünler
-        const q = n(p.quantity);
-        addLine(p.productName, String(p.groupName || ""), q, n(p.totalAmount), n(p.unitPrice), n(p.discountAmount));
-        for (const f of p.features || []) addLine(f.featureName || f.featureProductName, "Seçenek", q, n(f.additionalPrice) * q, n(f.additionalPrice), 0);
-      }
-
-    const res: Any = { branch, date, orders: ham, products: [...prod.values()], fetched: orders.length };
-    if (body?.probe) res.sample = orders[0] || null; // ilk denemede alan adlarını görmek için
+    const res: Any = { branch, date, from, to, page, pageCount, totalCount: n(j.totalCount), orders };
+    if (body?.probe && page === 1) res.sample = list[0] || null;
     return out(res);
   } catch (e) {
     return out({ error: "server", message: String(e) }, 500);
