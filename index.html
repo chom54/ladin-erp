@@ -8408,7 +8408,8 @@ function rows(){const tb=E('ad33history');if(!tb||mine)return;mine=true;try{tb.r
  if(!E('bm230')){const w=document.createElement('div');w.id='bm230';w.style.cssText='display:flex;flex-wrap:wrap;gap:6px;align-items:end;margin:8px 0';
   w.innerHTML=`<label style="font-size:13px">Şube<select id="bml230">${locs.map((n,i)=>`<option value="${i}">${n}</option>`).join('')}</select></label><label style="font-size:13px">Ay<input type="month" id="bmm230"></label><button type="button" id="bmb230" class="secondary">Bu ayın Adisyo kayıtlarını sil</button>`;
   tb.closest('.scroll')?.after(w);const t=new Date();E('bmm230').value=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0');
-  E('bmm230').onchange=E('bmm230').oninput=E('bml230').onchange=()=>{const hm=E('hm261'),hl=E('hl261');if(hm){const v=E('bmm230').value;if(![...hm.options].some(o=>o.value===v))hm.add(new Option(v,v));hm.value=v}if(hl)hl.value=E('bml230').value;rows()};
+  E('bmm230').onchange=E('bmm230').oninput=()=>{const hm=E('hm261');if(hm){const v=E('bmm230').value;if(![...hm.options].some(o=>o.value===v))hm.add(new Option(v,v));hm.value=v}rows()};
+  E('bml230').onchange=()=>{const hl=E('hl261');if(hl)hl.value=E('bml230').value;rows()};
   E('bmb230').onclick=()=>{const l=+E('bml230').value,m=E('bmm230').value;if(!m)return;const ids=(db.adisyo33?.imports||[]).filter(i=>+i.l===l&&String(i.date).startsWith(m)).map(i=>i.id),pk=Object.keys(db.adpay88||{}).filter(k=>k.startsWith(l+'|'+m));
    if(!ids.length&&!pk.length){alert('Bu ay için Adisyo kaydı yok.');return}
    if(!confirm(locs[l]+' · '+m+': '+ids.length+' ürün aktarımı ve '+pk.length+' günlük nakit/kart kaydı silinsin mi? Stoktan düşenler geri eklenir.'))return;
